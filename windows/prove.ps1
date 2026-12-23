@@ -30,9 +30,9 @@ function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" |
 function Saved($u){ $f="C:\Users\gr_$u\saved.txt"; if(Test-Path $f){ (Get-Content $f -Raw) } }
 function Act($win,$dx,$dy){ $r=($win -split '\|')[2] -split ','; & $P click ([int]$r[0]+$dx) ([int]$r[1]+$dy) }
 # --- 1 two employees at once
-$a=Client ahmed ahmed @('demo'); $s=Client sara sara @('demo')
-$wa=Wait 90 { Rail $a }; $ws=Wait 60 { Rail $s }; $wa=@($wa); $ws=@($ws)
-Start-Sleep 3; query session | Tee-Object "$OUT\sessions.txt"; & $P shot "$OUT\1-two-users.png"; & $P wins 0 | Set-Content "$OUT\windows.txt"; & $P text $a.Id | Tee-Object "$OUT\dialog.txt"
+$a=Client ahmed ahmed @('demo'); $wa=Wait 90 { Rail $a }
+$s=Client sara sara @('demo'); $ws=Wait 60 { Rail $s }; $wa=@($wa); $ws=@($ws)
+Start-Sleep 3; query session | Tee-Object "$OUT\sessions.txt"; & $P shot "$OUT\1-two-users.png"; & $P wins 0 | Set-Content "$OUT\windows.txt"; & $P text $a.Id | Tee-Object "$OUT\dialog.txt"; & $P text $s.Id | Tee-Object -Append "$OUT\dialog.txt"
 $pa=Procs ahmed GRDemo; $ps=Procs sara GRDemo
 Ok 'two employees run the same program at once in separate Windows sessions' ($pa.Count -eq 1 -and $ps.Count -eq 1 -and $pa[0].SessionId -ne $ps[0].SessionId) "sessions $($pa.SessionId) / $($ps.SessionId)"
 Ok 'program appears as a local window, each client has only its own user' ($wa -and $ws -and "$wa" -match 'gr_ahmed' -and "$wa" -notmatch 'gr_sara' -and "$ws" -match 'gr_sara' -and "$ws" -notmatch 'gr_ahmed') "$wa // $ws"
