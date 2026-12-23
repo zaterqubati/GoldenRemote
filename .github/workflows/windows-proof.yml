@@ -2,16 +2,20 @@ name: windows-proof
 on:
   push: { branches: [main], paths: ['windows/**', '.github/workflows/windows-proof.yml'] }
   workflow_dispatch:
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   prove:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Prove
         shell: pwsh
         run: ./windows/prove.ps1
-      - uses: actions/upload-artifact@v4
+      - name: Save evidence to its own branch
         if: always()
-        with: { name: evidence, path: evidence, retention-days: 14 }
+        shell: bash
+        run: |
+          cd evidence && git init -q -b evidence && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "run ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" evidence

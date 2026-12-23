@@ -24,13 +24,13 @@ $flag="$W\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -Wind
 function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$W\bin\GRClient.exe"); foreach($a in @('127.0.0.1','13390',"gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
 function L($n){ if(Test-Path "$OUT\$n.log"){ Get-Content "$OUT\$n.log" }else{ @() } }
 function Rail($c){ @(& $P wins $c.Id | ? { $_ -match '\|RAIL_WINDOW\|' -and $_ -match 'GR Demo' }) }
-function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" | ? { (Invoke-CimMethod $_ GetOwner).User -eq "gr_$u" }) }
+function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" | ? { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq "gr_$u" }) }
 function Saved($u){ $f="C:\Users\gr_$u\saved.txt"; if(Test-Path $f){ (Get-Content $f -Raw) } }
 function Act($win,$dx,$dy){ $r=($win -split '\|')[2] -split ','; & $P click ([int]$r[0]+$dx) ([int]$r[1]+$dy) }
 # --- 1 two employees at once
 $a=Client ahmed ahmed @('demo'); $s=Client sara sara @('demo')
 $wa=Wait 90 { $x=Rail $a; if($x.Count){,$x} }; $ws=Wait 60 { $x=Rail $s; if($x.Count){,$x} }
-Start-Sleep 3; query session | Tee-Object "$OUT\sessions.txt"; & $P shot "$OUT\1-two-users.png"; & $P wins 0 | Set-Content "$OUT\windows.txt"
+Start-Sleep 3; query session | Tee-Object "$OUT\sessions.txt"; & $P shot "$OUT\1-two-users.png"; & $P wins 0 | Set-Content "$OUT\windows.txt"; & $P text $a.Id | Tee-Object "$OUT\dialog.txt"
 $pa=Procs ahmed GRDemo; $ps=Procs sara GRDemo
 Ok 'two employees run the same program at once in separate Windows sessions' ($pa.Count -eq 1 -and $ps.Count -eq 1 -and $pa[0].SessionId -ne $ps[0].SessionId) "sessions $($pa.SessionId) / $($ps.SessionId)"
 Ok 'program appears as a local window, each client has only its own user' ($wa -and $ws -and "$wa" -match 'gr_ahmed' -and "$wa" -notmatch 'gr_sara' -and "$ws" -match 'gr_sara' -and "$ws" -notmatch 'gr_ahmed') "$wa // $ws"
