@@ -1,18 +1,22 @@
 # Golden Remote - proof on real Windows Server. Changes RDP settings and creates test users: run ONLY on a disposable test machine.
+param([int]$Employees=2,[switch]$BuildOnly)
 $ErrorActionPreference='Continue'; $ROOT='C:\GR'; $OUT="$PWD\evidence"; $script:res=@()
 New-Item -Force -ItemType Directory $ROOT,"$ROOT\bin","$ROOT\apps\demo","$ROOT\apps\reports",$OUT | Out-Null
 function Ok($n,$c,$d=''){ $script:res+=[pscustomobject]@{name=$n;pass=[bool]$c;detail="$d"}; Write-Host ("{0} {1}  [{2}]" -f $(if($c){'PASS'}else{'FAIL'}),$n,$d) }
 function Wait($sec,[scriptblock]$cond){ $e=(Get-Date).AddSeconds($sec); while((Get-Date) -lt $e){ $r=& $cond; if($r){return $r}; Start-Sleep -m 300 } }
-# --- build
+# --- build (skipped when the programs are already there)
+if(!(Test-Path "$ROOT\bin\GRClient.exe")){
 $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'MSBuild\**\Bin\Roslyn\csc.exe' | select -First 1
 $aximp=Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows" -Recurse -Filter AxImp.exe | ? FullName -match 'x64' | select -Last 1 -Expand FullName
 Push-Location "$ROOT\bin"; & $aximp "$env:windir\System32\mstscax.dll" | Write-Host
 $fw="$env:windir\Microsoft.NET\Framework64\v4.0.30319"; $src="$PSScriptRoot"; $o='/nologo','/platform:x64','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.Drawing.dll'
-& $vs @o /target:winexe /out:GRClient.exe /r:MSTSCLib.dll /r:AxMSTSCLib.dll "$src\Client.cs"; & $vs @o /out:Probe.exe "$src\Probe.cs"; & $vs @o /target:winexe "/out:$ROOT\apps\demo\GRDemo.exe" "$src\DemoApp.cs"; Copy-Item "$ROOT\apps\demo\GRDemo.exe" "$ROOT\apps\reports\GRReports.exe"; Pop-Location
+& $vs @o /target:winexe /out:GRClient.exe /r:MSTSCLib.dll /r:AxMSTSCLib.dll "$src\Client.cs"; & $vs @o /out:Probe.exe "$src\Probe.cs"; & $vs @o /target:winexe "/out:$ROOT\apps\demo\GRDemo.exe" "$src\DemoApp.cs"; Copy-Item "$ROOT\apps\demo\GRDemo.exe" "$ROOT\apps\reports\GRReports.exe"; Pop-Location }
 $P="$ROOT\bin\Probe.exe"; if(!(Test-Path "$ROOT\bin\GRClient.exe")){ throw 'client did not build' }
+if($BuildOnly){ exit 0 }
 # --- server: test users, published applications, one session per user
 function NewPw { $r=[Security.Cryptography.RandomNumberGenerator]::GetBytes(18); 'Gr1!'+[Convert]::ToBase64String($r) }
-$pw=@{}; foreach($u in 'ahmed','sara'){ $pw[$u]=NewPw; New-LocalUser "gr_$u" -Password (ConvertTo-SecureString $pw[$u] -AsPlainText -Force) | Out-Null; Add-LocalGroupMember 'Remote Desktop Users' "gr_$u" }
+$load=@(1..15 | ? { $_ -le $Employees-2 } | % { 'load{0:00}' -f $_ })
+$pw=@{}; foreach($u in @('ahmed','sara')+$load){ $pw[$u]=NewPw; New-LocalUser "gr_$u" -Password (ConvertTo-SecureString $pw[$u] -AsPlainText -Force) | Out-Null; Add-LocalGroupMember 'Remote Desktop Users' "gr_$u" }
 $ts='HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'; Set-ItemProperty $ts fDenyTSConnections 0; Set-ItemProperty $ts fSingleSessionPerUser 1; Set-ItemProperty "$ts\WinStations\RDP-Tcp" UserAuthentication 1
 $al='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList'; New-Item -Force "$al\Applications" | Out-Null; Set-ItemProperty $al fDisabledAllowList 0 -Type DWord
 foreach($x in @(@('demo',"$ROOT\apps\demo\GRDemo.exe"),@('reports',"$ROOT\apps\reports\GRReports.exe"))){ $k="$al\Applications\$($x[0])"; New-Item -Force $k | Out-Null; Set-ItemProperty $k Name $x[0]; Set-ItemProperty $k Path $x[1]; Set-ItemProperty $k CommandLineSetting 0 -Type DWord; Set-ItemProperty $k ShowInTSWA 1 -Type DWord }
@@ -24,7 +28,7 @@ Write-Host "os: $((Get-CimInstance Win32_OperatingSystem).Caption)  port 3389 li
 # --- helpers
 $flag="$ROOT\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -WindowStyle Hidden
 # both test clients run on one PC, and Windows allows one RemoteApp connection per server name there, so each gets its own address
-$addr=@{ahmed='127.0.0.1';sara='127.0.0.2'}
+$addr=@{ahmed='127.0.0.1';sara='127.0.0.2'}; $n=10; foreach($u in $load){ $addr[$u]="127.0.0.$n"; $n++ }
 function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$ROOT\bin\GRClient.exe"); foreach($a in @($addr[$u],'13390',"gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
 function L($n){ if(Test-Path "$OUT\$n.log"){ Get-Content "$OUT\$n.log" }else{ @() } }
 function Rail($c){ @(& $P wins $c.Id | ? { $_ -match '\|RAIL_WINDOW\|' -and $_ -match 'GR Demo' }) }
@@ -60,6 +64,15 @@ $w=(Rail $a | ? { ($_ -split '\|')[4] -eq $title } | select -First 1); if($w){ A
 # --- 6 client killed, sign in again from a new client without starting anything
 $a.Kill(); Start-Sleep 4; $b=Client ahmed ahmed2 @(); $wb=Wait 45 { (Rail $b).Count -eq $n0 }; Start-Sleep 2; & $P shot "$OUT\7-new-client.png"; $after=(@(Procs ahmed GRDemo)+@(Procs ahmed GRReports)).ProcessId | sort
 Ok 'a new client resumes the same session and windows' ($wb -and "$before" -eq "$after") "windows $((Rail $b).Count) of $n0, pids $after"
+# --- 6b the whole team at once (needs the RD Session Host role)
+if($multi -and $load){ $c=@{ahmed=$b;sara=$s}; $free0=(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory; $times=@()
+foreach($u in $load){ $t0=Get-Date; $c[$u]=Client $u $u @('demo'); $r=Wait 120 { Rail $c[$u] }; $sec=((Get-Date)-$t0).TotalSeconds; $times+=$sec; Write-Host ("  {0} window={1} after {2:0}s" -f $u,[bool]$r,$sec) }
+Start-Sleep 5; $own=0; $ids=@(); $wrong=@(); foreach($u in $c.Keys){ $r=@(Rail $c[$u]); $q=@(Procs $u GRDemo); $ids+=$q.SessionId
+  if($r.Count -and !($r | ? { $_ -notmatch "gr_$u " }) -and $q.Count -eq 1){ $own++ }else{ $wrong+="$u windows=$($r.Count) procs=$($q.Count)" } }
+$free1=(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory; query session | Tee-Object "$OUT\sessions-all.txt"; & $P shot "$OUT\8-team.png"
+Ok "$($c.Count) employees at the same time, each with his own session and only his own windows" ($own -eq $c.Count -and @($ids | sort -Unique).Count -eq $c.Count) "ok=$own, distinct sessions=$(@($ids | sort -Unique).Count), sign-in median $([int]($times | sort)[[int]($times.Count/2)])s, memory per added employee (server+client on this one machine) $([int](($free0-$free1)/1024/$load.Count)) MB; $($wrong -join ', ')"
+$one=$load[-1]; $r=@(Rail $c[$one]); if($r){ Act $r[0] 100 60; & $P keys 'last one'; & $P keys '%s'; Start-Sleep 2 }; Ok 'typing still works with everyone signed in, and lands only in that account' ("$(Saved $one)".Trim() -eq 'last one' -and "$(Saved ahmed)" -notmatch 'last one' -and "$(Saved sara)" -notmatch 'last one') "saved='$("$(Saved $one)".Trim())'"
+foreach($u in $load){ $c[$u].Kill() }; Start-Sleep 3 }
 # --- 7 sara signs in; ahmed's client goes away first when only one fits, his session is signed off
 $sess=$pa[0].SessionId; $b.StandardInput.WriteLine('quit'); Start-Sleep 3
 if(!$multi){ logoff $sess; Start-Sleep 4; $s=Client sara sara @('demo'); $ws=@(Wait 90 { Rail $s }) }
@@ -72,6 +85,6 @@ $cr=[pscredential]::new('gr_sara',(ConvertTo-SecureString $pw.sara -AsPlainText 
 Start-Process cmd.exe '/c C:\GRtmp\t.cmd' -Credential $cr -WorkingDirectory C:\GRtmp -Wait; $iso=(Get-Content C:\GRtmp\r.txt -EA 0) -join ' | '
 Ok "sara's account cannot read ahmed's files or stop another account's program" ($iso -match 'gr_sara' -and ([regex]::Matches($iso,'(?i)denied')).Count -ge 2) $iso
 }
-query session; foreach($n in 'ahmed','sara','ahmed2'){ Write-Host "--- $n"; L $n | Write-Host }
+query session; foreach($n in @('ahmed','sara','ahmed2')+$load){ Write-Host "--- $n"; L $n | Write-Host }
 Get-Process GRClient,Probe -EA 0 | Stop-Process -Force
 $script:res | ConvertTo-Json | Set-Content "$OUT\results.json"; $f=@($script:res | ? { !$_.pass }).Count; Write-Host "`n$($script:res.Count-$f)/$($script:res.Count) passed"; exit [int]($f -gt 0)
