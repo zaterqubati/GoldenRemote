@@ -21,7 +21,9 @@ Set-Service TermService -StartupType Manual; Start-Service TermService; Start-Sl
 Write-Host "os: $((Get-CimInstance Win32_OperatingSystem).Caption)  port 3389 listening: $([bool](Get-NetTCPConnection -LocalPort 3389 -State Listen -EA 0))"; query session; & $P shot "$OUT\0-before.png"
 # --- helpers
 $flag="$W\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -WindowStyle Hidden
-function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$W\bin\GRClient.exe"); foreach($a in @('127.0.0.1','13390',"gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
+# both test clients run on one PC, and Windows allows one RemoteApp connection per server name there, so each gets its own address
+$addr=@{ahmed='127.0.0.1';sara='127.0.0.2'}
+function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$W\bin\GRClient.exe"); foreach($a in @($addr[$u],'13390',"gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
 function L($n){ if(Test-Path "$OUT\$n.log"){ Get-Content "$OUT\$n.log" }else{ @() } }
 function Rail($c){ @(& $P wins $c.Id | ? { $_ -match '\|RAIL_WINDOW\|' -and $_ -match 'GR Demo' }) }
 function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" | ? { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq "gr_$u" }) }
@@ -29,7 +31,7 @@ function Saved($u){ $f="C:\Users\gr_$u\saved.txt"; if(Test-Path $f){ (Get-Conten
 function Act($win,$dx,$dy){ $r=($win -split '\|')[2] -split ','; & $P click ([int]$r[0]+$dx) ([int]$r[1]+$dy) }
 # --- 1 two employees at once
 $a=Client ahmed ahmed @('demo'); $s=Client sara sara @('demo')
-$wa=Wait 90 { $x=Rail $a; if($x.Count){,$x} }; $ws=Wait 60 { $x=Rail $s; if($x.Count){,$x} }
+$wa=Wait 90 { Rail $a }; $ws=Wait 60 { Rail $s }; $wa=@($wa); $ws=@($ws)
 Start-Sleep 3; query session | Tee-Object "$OUT\sessions.txt"; & $P shot "$OUT\1-two-users.png"; & $P wins 0 | Set-Content "$OUT\windows.txt"; & $P text $a.Id | Tee-Object "$OUT\dialog.txt"
 $pa=Procs ahmed GRDemo; $ps=Procs sara GRDemo
 Ok 'two employees run the same program at once in separate Windows sessions' ($pa.Count -eq 1 -and $ps.Count -eq 1 -and $pa[0].SessionId -ne $ps[0].SessionId) "sessions $($pa.SessionId) / $($ps.SessionId)"
