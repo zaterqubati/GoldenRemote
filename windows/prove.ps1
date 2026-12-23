@@ -1,31 +1,31 @@
 # Golden Remote - proof on real Windows Server. Changes RDP settings and creates test users: run ONLY on a disposable test machine.
-$ErrorActionPreference='Continue'; $W='C:\GR'; $OUT="$PWD\evidence"; $script:res=@()
-New-Item -Force -ItemType Directory $W,"$W\bin","$W\apps\demo","$W\apps\reports",$OUT | Out-Null
+$ErrorActionPreference='Continue'; $ROOT='C:\GR'; $OUT="$PWD\evidence"; $script:res=@()
+New-Item -Force -ItemType Directory $ROOT,"$ROOT\bin","$ROOT\apps\demo","$ROOT\apps\reports",$OUT | Out-Null
 function Ok($n,$c,$d=''){ $script:res+=[pscustomobject]@{name=$n;pass=[bool]$c;detail="$d"}; Write-Host ("{0} {1}  [{2}]" -f $(if($c){'PASS'}else{'FAIL'}),$n,$d) }
 function Wait($sec,[scriptblock]$b){ $e=(Get-Date).AddSeconds($sec); while((Get-Date) -lt $e){ $r=& $b; if($r){return $r}; Start-Sleep -m 300 } }
 # --- build
 $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'MSBuild\**\Bin\Roslyn\csc.exe' | select -First 1
 $aximp=Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows" -Recurse -Filter AxImp.exe | ? FullName -match 'x64' | select -Last 1 -Expand FullName
-Push-Location "$W\bin"; & $aximp "$env:windir\System32\mstscax.dll" | Write-Host
+Push-Location "$ROOT\bin"; & $aximp "$env:windir\System32\mstscax.dll" | Write-Host
 $fw="$env:windir\Microsoft.NET\Framework64\v4.0.30319"; $src="$PSScriptRoot"; $o='/nologo','/platform:x64','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.Drawing.dll'
-& $vs @o /target:winexe /out:GRClient.exe /r:MSTSCLib.dll /r:AxMSTSCLib.dll "$src\Client.cs"; & $vs @o /out:Probe.exe "$src\Probe.cs"; & $vs @o /target:winexe "/out:$W\apps\demo\GRDemo.exe" "$src\DemoApp.cs"; Copy-Item "$W\apps\demo\GRDemo.exe" "$W\apps\reports\GRReports.exe"; Pop-Location
-$P="$W\bin\Probe.exe"; if(!(Test-Path "$W\bin\GRClient.exe")){ throw 'client did not build' }
+& $vs @o /target:winexe /out:GRClient.exe /r:MSTSCLib.dll /r:AxMSTSCLib.dll "$src\Client.cs"; & $vs @o /out:Probe.exe "$src\Probe.cs"; & $vs @o /target:winexe "/out:$ROOT\apps\demo\GRDemo.exe" "$src\DemoApp.cs"; Copy-Item "$ROOT\apps\demo\GRDemo.exe" "$ROOT\apps\reports\GRReports.exe"; Pop-Location
+$P="$ROOT\bin\Probe.exe"; if(!(Test-Path "$ROOT\bin\GRClient.exe")){ throw 'client did not build' }
 # --- server: test users, published applications, one session per user
 function NewPw { $r=[Security.Cryptography.RandomNumberGenerator]::GetBytes(18); 'Gr1!'+[Convert]::ToBase64String($r) }
 $pw=@{}; foreach($u in 'ahmed','sara'){ $pw[$u]=NewPw; New-LocalUser "gr_$u" -Password (ConvertTo-SecureString $pw[$u] -AsPlainText -Force) | Out-Null; Add-LocalGroupMember 'Remote Desktop Users' "gr_$u" }
 $ts='HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'; Set-ItemProperty $ts fDenyTSConnections 0; Set-ItemProperty $ts fSingleSessionPerUser 1; Set-ItemProperty "$ts\WinStations\RDP-Tcp" UserAuthentication 1
 $al='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList'; New-Item -Force "$al\Applications" | Out-Null; Set-ItemProperty $al fDisabledAllowList 0 -Type DWord
-foreach($x in @(@('demo',"$W\apps\demo\GRDemo.exe"),@('reports',"$W\apps\reports\GRReports.exe"))){ $k="$al\Applications\$($x[0])"; New-Item -Force $k | Out-Null; Set-ItemProperty $k Name $x[0]; Set-ItemProperty $k Path $x[1]; Set-ItemProperty $k CommandLineSetting 0 -Type DWord; Set-ItemProperty $k ShowInTSWA 1 -Type DWord }
-icacls "$W\apps\reports" /inheritance:r /grant 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' 'gr_ahmed:(OI)(CI)RX' | Out-Null   # "reports" is permitted to ahmed only
+foreach($x in @(@('demo',"$ROOT\apps\demo\GRDemo.exe"),@('reports',"$ROOT\apps\reports\GRReports.exe"))){ $k="$al\Applications\$($x[0])"; New-Item -Force $k | Out-Null; Set-ItemProperty $k Name $x[0]; Set-ItemProperty $k Path $x[1]; Set-ItemProperty $k CommandLineSetting 0 -Type DWord; Set-ItemProperty $k ShowInTSWA 1 -Type DWord }
+icacls "$ROOT\apps\reports" /inheritance:r /grant 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' 'gr_ahmed:(OI)(CI)RX' | Out-Null   # "reports" is permitted to ahmed only
 Set-Service TermService -StartupType Manual; Start-Service TermService; Start-Sleep 3
 $t=Get-CimInstance -Namespace root/cimv2/TerminalServices Win32_TerminalServiceSetting; Write-Host "TerminalServerMode=$($t.TerminalServerMode) (1=application server) "
 $multi=$t.TerminalServerMode -eq 1   # without the RD Session Host role (needs a reboot) only one employee fits beside the console 
 Write-Host "os: $((Get-CimInstance Win32_OperatingSystem).Caption)  port 3389 listening: $([bool](Get-NetTCPConnection -LocalPort 3389 -State Listen -EA 0))"; query session; & $P shot "$OUT\0-before.png"
 # --- helpers
-$flag="$W\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -WindowStyle Hidden
+$flag="$ROOT\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -WindowStyle Hidden
 # both test clients run on one PC, and Windows allows one RemoteApp connection per server name there, so each gets its own address
 $addr=@{ahmed='127.0.0.1';sara='127.0.0.2'}
-function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$W\bin\GRClient.exe"); foreach($a in @($addr[$u],'13390',"gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
+function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$ROOT\bin\GRClient.exe"); foreach($a in @($addr[$u],'13390',"gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
 function L($n){ if(Test-Path "$OUT\$n.log"){ Get-Content "$OUT\$n.log" }else{ @() } }
 function Rail($c){ @(& $P wins $c.Id | ? { $_ -match '\|RAIL_WINDOW\|' -and $_ -match 'GR Demo' }) }
 function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" | ? { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq "gr_$u" }) }
@@ -64,8 +64,8 @@ Ok 'a new client resumes the same session and windows' ($wb -and "$before" -eq "
 $sess=$pa[0].SessionId; $b.StandardInput.WriteLine('quit'); Start-Sleep 3
 if(!$multi){ logoff $sess; Start-Sleep 4; $s=Client sara sara @('demo'); $ws=@(Wait 90 { Rail $s }) }
 Ok 'second employee gets a clean session of her own' ("$ws" -match 'gr_sara' -and "$ws" -notmatch 'gr_ahmed') "$ws"
-$s.StandardInput.WriteLine('launch reports'); Start-Sleep 8; Ok 'app not permitted to sara does not run for her' (!(Procs sara GRReports).Count) ((L sara | sls 'program.*reports') -join ';')
-$s.StandardInput.WriteLine('launch C:\Windows\System32\cmd.exe'); Start-Sleep 6; Ok 'unpublished program is refused' (!(Procs sara cmd).Count) ((L sara | sls 'program.*cmd') -join ';'); & $P shot "$OUT\4-refused.png"
+$s.StandardInput.WriteLine('launch reports'); Start-Sleep 8; Ok 'app not permitted to sara does not run for her' ($s -and (L sara | sls 'program.*reports') -and !(Procs sara GRReports).Count) ((L sara | sls 'program.*reports') -join ';')
+$s.StandardInput.WriteLine('launch C:\Windows\System32\cmd.exe'); Start-Sleep 6; Ok 'unpublished program is refused' ($s -and (L sara | sls 'program.*cmd') -and !(Procs sara cmd).Count) ((L sara | sls 'program.*cmd') -join ';'); & $P shot "$OUT\4-refused.png"
 # --- 4 isolation
 $cr=[pscredential]::new('gr_sara',(ConvertTo-SecureString $pw.sara -AsPlainText -Force)); New-Item -Force -ItemType Directory C:\GRtmp | Out-Null; icacls C:\GRtmp /grant 'Users:(OI)(CI)M' | Out-Null
 "@echo off`r`nwhoami > C:\GRtmp\r.txt`r`ntype C:\Users\gr_ahmed\saved.txt >> C:\GRtmp\r.txt 2>&1`r`ntaskkill /f /pid $((Get-Process hosted-compute-agent,Runner.Worker,explorer -EA 0 | select -First 1).Id) >> C:\GRtmp\r.txt 2>&1" | Set-Content C:\GRtmp\t.cmd -Encoding ascii
