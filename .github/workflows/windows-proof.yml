@@ -1,6 +1,5 @@
 name: windows-proof
 on:
-  push: { branches: [main], paths: ['windows/**', '.github/workflows/windows-proof.yml'] }
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
