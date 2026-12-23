@@ -1,0 +1,7 @@
+bin/
+*.class
+poc-linux/engine/agent
+poc-linux/engine/viewer
+poc-linux/test/poke
+*.exe
+*.dll

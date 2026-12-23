@@ -1,0 +1,17 @@
+name: windows-proof
+on:
+  push: { branches: [main], paths: ['windows/**', '.github/workflows/windows-proof.yml'] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  prove:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prove
+        shell: pwsh
+        run: ./windows/prove.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: evidence, path: evidence, retention-days: 14 }

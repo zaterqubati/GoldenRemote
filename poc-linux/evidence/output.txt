@@ -1,0 +1,25 @@
+PASS wrong password refused
+PASS each user is told only his permitted apps
+PASS same program runs twice at once on the server, one process per user  [pids [4465] [4500]]
+PASS local typing/click reaches own server program only  ['ahmed one\n' 'sara one\n']
+PASS key press to pixel on local window (same machine, no internet delay)  [median 33 ms, worst 216 ms]
+PASS second program window opens as a second local window  [1->2]
+PASS other employee sees nothing new  [1]
+PASS second published app runs in the same session  [3]
+PASS app without permission refused by server  [{'t': 'launch', 'app': 'reports', 'result': 'forbidden'}]
+PASS instance limit enforced
+PASS drop-down list appears as its own window next to the moved program  [4->3]
+PASS sara's account cannot open ahmed's display (ahmed's can)  [Authorization required, but no authorization protocol specified]
+PASS sara's account cannot read ahmed's files  [d/saved.txt: Permission denied]
+PASS sara's account cannot touch ahmed's process
+PASS client notices silent drop and keeps windows on screen  [3.9s]
+PASS programs keep running on server while offline
+PASS automatic reconnect with no user action  [2.5s after internet returned]
+PASS same processes, nothing relaunched or duplicated
+PASS unsaved text survived the drop and is saved  ['ahmed one\nunsaved\n']
+PASS other device resumes the same session  [3]
+PASS Arabic keyboard input  ['فاتورة']
+PASS closing the last window ends the session and its process  [1 window]
+PASS 15 employees at the same time, each with own session  [15 sessions + ahmed]
+
+23/23 passed

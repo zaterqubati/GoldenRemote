@@ -1,0 +1,117 @@
+[
+ [
+  "wrong password refused",
+  true,
+  ""
+ ],
+ [
+  "each user is told only his permitted apps",
+  true,
+  ""
+ ],
+ [
+  "same program runs twice at once on the server, one process per user",
+  true,
+  "pids [4465] [4500]"
+ ],
+ [
+  "local typing/click reaches own server program only",
+  true,
+  "'ahmed one\\n' 'sara one\\n'"
+ ],
+ [
+  "key press to pixel on local window (same machine, no internet delay)",
+  true,
+  "median 33 ms, worst 216 ms"
+ ],
+ [
+  "second program window opens as a second local window",
+  true,
+  "1->2"
+ ],
+ [
+  "other employee sees nothing new",
+  true,
+  "1"
+ ],
+ [
+  "second published app runs in the same session",
+  true,
+  "3"
+ ],
+ [
+  "app without permission refused by server",
+  true,
+  "{'t': 'launch', 'app': 'reports', 'result': 'forbidden'}"
+ ],
+ [
+  "instance limit enforced",
+  true,
+  ""
+ ],
+ [
+  "drop-down list appears as its own window next to the moved program",
+  true,
+  "4->3"
+ ],
+ [
+  "sara's account cannot open ahmed's display (ahmed's can)",
+  true,
+  "Authorization required, but no authorization protocol specified"
+ ],
+ [
+  "sara's account cannot read ahmed's files",
+  true,
+  "d/saved.txt: Permission denied"
+ ],
+ [
+  "sara's account cannot touch ahmed's process",
+  true,
+  ""
+ ],
+ [
+  "client notices silent drop and keeps windows on screen",
+  true,
+  "3.9s"
+ ],
+ [
+  "programs keep running on server while offline",
+  true,
+  ""
+ ],
+ [
+  "automatic reconnect with no user action",
+  true,
+  "2.5s after internet returned"
+ ],
+ [
+  "same processes, nothing relaunched or duplicated",
+  true,
+  ""
+ ],
+ [
+  "unsaved text survived the drop and is saved",
+  true,
+  "'ahmed one\\nunsaved\\n'"
+ ],
+ [
+  "other device resumes the same session",
+  true,
+  "3"
+ ],
+ [
+  "Arabic keyboard input",
+  true,
+  "'فاتورة'"
+ ],
+ [
+  "closing the last window ends the session and its process",
+  true,
+  "1 window"
+ ],
+ [
+  "15 employees at the same time, each with own session",
+  true,
+  "15 sessions + ahmed"
+ ]
+]

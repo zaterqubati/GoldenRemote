@@ -1,0 +1,46 @@
+    0.00 broker ready
+    2.81 login denied ahmed
+    3.78 session start ahmed os_user gr_ahmed display :100
+    3.78 launch invoices user ahmed pid 4465
+    4.52 session start sara os_user gr_sara display :101
+    4.52 launch invoices user sara pid 4500
+   25.02 launch reports user ahmed pid 4542
+   28.08 app refused sara reports
+   38.46 client lost, session kept alive sara
+   38.74 client lost, session kept alive ahmed
+   46.25 resumed sara
+   46.29 resumed ahmed
+   48.78 client lost, session kept alive ahmed
+   50.74 resumed ahmed
+   57.28 session end sara
+   57.29 client lost, session kept alive sara
+   58.94 session start load00 os_user gr_load00 display :102
+   58.94 launch invoices user load00 pid 4627
+   59.77 session start load01 os_user gr_load01 display :103
+   59.77 launch invoices user load01 pid 4658
+   60.55 session start load02 os_user gr_load02 display :104
+   60.56 launch invoices user load02 pid 4689
+   61.36 session start load03 os_user gr_load03 display :105
+   61.36 launch invoices user load03 pid 4720
+   62.16 session start load04 os_user gr_load04 display :106
+   62.16 launch invoices user load04 pid 4751
+   62.98 session start load05 os_user gr_load05 display :107
+   62.99 launch invoices user load05 pid 4782
+   63.80 session start load06 os_user gr_load06 display :108
+   63.80 launch invoices user load06 pid 4813
+   64.56 session start load07 os_user gr_load07 display :109
+   64.56 launch invoices user load07 pid 4844
+   65.36 session start load08 os_user gr_load08 display :110
+   65.36 launch invoices user load08 pid 4875
+   66.16 session start load09 os_user gr_load09 display :111
+   66.17 launch invoices user load09 pid 4906
+   66.97 session start load10 os_user gr_load10 display :112
+   66.97 launch invoices user load10 pid 4937
+   67.77 session start load11 os_user gr_load11 display :113
+   67.77 launch invoices user load11 pid 4968
+   68.57 session start load12 os_user gr_load12 display :114
+   68.57 launch invoices user load12 pid 4999
+   69.37 session start load13 os_user gr_load13 display :115
+   69.38 launch invoices user load13 pid 5030
+   70.17 session start load14 os_user gr_load14 display :116
+   70.17 launch invoices user load14 pid 5061

@@ -1,0 +1,69 @@
+# Golden Remote - proof on real Windows Server. Changes RDP settings and creates test users: run ONLY on a disposable test machine.
+$ErrorActionPreference='Continue'; $W='C:\GR'; $OUT="$PWD\evidence"; $script:res=@()
+New-Item -Force -ItemType Directory $W,"$W\bin","$W\apps\demo","$W\apps\reports",$OUT | Out-Null
+function Ok($n,$c,$d=''){ $script:res+=[pscustomobject]@{name=$n;pass=[bool]$c;detail="$d"}; Write-Host ("{0} {1}  [{2}]" -f $(if($c){'PASS'}else{'FAIL'}),$n,$d) }
+function Wait($sec,[scriptblock]$b){ $e=(Get-Date).AddSeconds($sec); while((Get-Date) -lt $e){ $r=& $b; if($r){return $r}; Start-Sleep -m 300 } }
+# --- build
+$vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'MSBuild\**\Bin\Roslyn\csc.exe' | select -First 1
+$aximp=Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows" -Recurse -Filter AxImp.exe | ? FullName -match 'x64' | select -Last 1 -Expand FullName
+Push-Location "$W\bin"; & $aximp "$env:windir\System32\mstscax.dll" | Write-Host
+$fw="$env:windir\Microsoft.NET\Framework64\v4.0.30319"; $src="$PSScriptRoot"; $o='/nologo','/platform:x64','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.Drawing.dll'
+& $vs @o /target:winexe /out:GRClient.exe /r:MSTSCLib.dll /r:AxMSTSCLib.dll "$src\Client.cs"; & $vs @o /out:Probe.exe "$src\Probe.cs"; & $vs @o /target:winexe "/out:$W\apps\demo\GRDemo.exe" "$src\DemoApp.cs"; Copy-Item "$W\apps\demo\GRDemo.exe" "$W\apps\reports\GRReports.exe"; Pop-Location
+$P="$W\bin\Probe.exe"; if(!(Test-Path "$W\bin\GRClient.exe")){ throw 'client did not build' }
+# --- server: test users, published applications, one session per user
+function NewPw { $r=[Security.Cryptography.RandomNumberGenerator]::GetBytes(18); 'Gr1!'+[Convert]::ToBase64String($r) }
+$pw=@{}; foreach($u in 'ahmed','sara'){ $pw[$u]=NewPw; New-LocalUser "gr_$u" -Password (ConvertTo-SecureString $pw[$u] -AsPlainText -Force) | Out-Null; Add-LocalGroupMember 'Remote Desktop Users' "gr_$u" }
+$ts='HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'; Set-ItemProperty $ts fDenyTSConnections 0; Set-ItemProperty $ts fSingleSessionPerUser 1; Set-ItemProperty "$ts\WinStations\RDP-Tcp" UserAuthentication 1
+$al='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList'; New-Item -Force "$al\Applications" | Out-Null; Set-ItemProperty $al fDisabledAllowList 0 -Type DWord
+foreach($x in @(@('demo',"$W\apps\demo\GRDemo.exe"),@('reports',"$W\apps\reports\GRReports.exe"))){ $k="$al\Applications\$($x[0])"; New-Item -Force $k | Out-Null; Set-ItemProperty $k Name $x[0]; Set-ItemProperty $k Path $x[1]; Set-ItemProperty $k CommandLineSetting 0 -Type DWord; Set-ItemProperty $k ShowInTSWA 1 -Type DWord }
+icacls "$W\apps\reports" /inheritance:r /grant 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' 'gr_ahmed:(OI)(CI)RX' | Out-Null   # "reports" is permitted to ahmed only
+Set-Service TermService -StartupType Manual; Start-Service TermService; Start-Sleep 3
+Write-Host "os: $((Get-CimInstance Win32_OperatingSystem).Caption)  port 3389 listening: $([bool](Get-NetTCPConnection -LocalPort 3389 -State Listen -EA 0))"; query session; & $P shot "$OUT\0-before.png"
+# --- helpers
+$flag="$W\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -WindowStyle Hidden
+function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$W\bin\GRClient.exe"); foreach($a in @('127.0.0.1','13390',"gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
+function L($n){ if(Test-Path "$OUT\$n.log"){ Get-Content "$OUT\$n.log" }else{ @() } }
+function Rail($c){ @(& $P wins $c.Id | ? { $_ -match '\|RAIL_WINDOW\|' -and $_ -match 'GR Demo' }) }
+function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" | ? { (Invoke-CimMethod $_ GetOwner).User -eq "gr_$u" }) }
+function Saved($u){ $f="C:\Users\gr_$u\saved.txt"; if(Test-Path $f){ (Get-Content $f -Raw) } }
+function Act($win,$dx,$dy){ $r=($win -split '\|')[2] -split ','; & $P click ([int]$r[0]+$dx) ([int]$r[1]+$dy) }
+# --- 1 two employees at once
+$a=Client ahmed ahmed @('demo'); $s=Client sara sara @('demo')
+$wa=Wait 90 { $x=Rail $a; if($x.Count){,$x} }; $ws=Wait 60 { $x=Rail $s; if($x.Count){,$x} }
+Start-Sleep 3; query session | Tee-Object "$OUT\sessions.txt"; & $P shot "$OUT\1-two-users.png"; & $P wins 0 | Set-Content "$OUT\windows.txt"
+$pa=Procs ahmed GRDemo; $ps=Procs sara GRDemo
+Ok 'two employees run the same program at once in separate Windows sessions' ($pa.Count -eq 1 -and $ps.Count -eq 1 -and $pa[0].SessionId -ne $ps[0].SessionId) "sessions $($pa.SessionId) / $($ps.SessionId)"
+Ok 'program appears as a local window, each client has only its own user' ($wa -and $ws -and "$wa" -match 'gr_ahmed' -and "$wa" -notmatch 'gr_sara' -and "$ws" -match 'gr_sara' -and "$ws" -notmatch 'gr_ahmed') "$wa // $ws"
+$big=@(& $P wins $a.Id | ? { $_ -notmatch 'RAIL_WINDOW' }); Ok 'no server desktop window is shown' (!($big | ? { $r=($_ -split '\|')[2] -split ','; [int]$r[0] -gt -2000 -and [int]$r[2] -gt 600 })) ($big -join ' ; ')
+if($wa -and $ws){
+# --- 2 input
+Act $ws[0] 100 60; & $P keys 'sara one'; & $P keys '%s'; Act $wa[0] 100 60; & $P keys 'ahmed one'; & $P keys '%s'; Start-Sleep 1; & $P shot "$OUT\2-typed.png"
+Ok 'typing reaches own server program only' ("$(Saved ahmed)".Trim() -eq 'ahmed one' -and "$(Saved sara)".Trim() -eq 'sara one') "ahmed='$("$(Saved ahmed)".Trim())' sara='$("$(Saved sara)".Trim())'"
+& $P uni 'فاتورة'; & $P keys '%s'; Start-Sleep 1; Ok 'Arabic text reaches the program' ("$(Get-Content C:\Users\gr_ahmed\saved.txt -Raw -Encoding utf8)" -match 'فاتورة')
+# --- 3 windows, apps, permissions
+& $P keys '%n'; $w2=Wait 10 { (Rail $a).Count -eq 2 }; Ok 'second program window is a second local window' $w2 (Rail $a).Count
+$a.StandardInput.WriteLine('launch reports'); $w3=Wait 25 { (Rail $a).Count -eq 3 }; $pr=Procs ahmed GRReports; Ok 'second published app runs in the same session' ($w3 -and $pr.Count -eq 1 -and $pr[0].SessionId -eq $pa[0].SessionId) "session $($pr.SessionId)"
+& $P shot "$OUT\3-windows.png"
+$s.StandardInput.WriteLine('launch reports'); Start-Sleep 8; Ok 'app not permitted to sara does not run for her' (!(Procs sara GRReports).Count) ((L sara | sls 'program.*reports') -join ';')
+$s.StandardInput.WriteLine('launch C:\Windows\System32\cmd.exe'); Start-Sleep 6; Ok 'unpublished program is refused' (!(Procs sara cmd).Count) ((L sara | sls 'program.*cmd') -join ';'); & $P shot "$OUT\4-refused.png"
+# --- 4 isolation
+$cr=[pscredential]::new('gr_sara',(ConvertTo-SecureString $pw.sara -AsPlainText -Force)); New-Item -Force -ItemType Directory C:\GRtmp | Out-Null; icacls C:\GRtmp /grant 'Users:(OI)(CI)M' | Out-Null
+"@echo off`r`nwhoami > C:\GRtmp\r.txt`r`ntype C:\Users\gr_ahmed\saved.txt >> C:\GRtmp\r.txt 2>&1`r`ntaskkill /f /pid $($pa[0].ProcessId) >> C:\GRtmp\r.txt 2>&1" | Set-Content C:\GRtmp\t.cmd -Encoding ascii
+Start-Process cmd.exe '/c C:\GRtmp\t.cmd' -Credential $cr -WorkingDirectory C:\GRtmp -Wait; $iso=(Get-Content C:\GRtmp\r.txt -EA 0) -join ' | '
+Ok "sara's account cannot read ahmed's files or stop his program" ($iso -match 'gr_sara' -and ([regex]::Matches($iso,'(?i)denied')).Count -ge 2 -and (Procs ahmed GRDemo).Count -eq 1) $iso
+# --- 5 link drop with unsaved text
+$w=(Rail $a | ? { $_ -match 'gr_ahmed - window 1' -and $_ -notmatch 'x' } | select -First 1); if(!$w){ $w=(Rail $a)[0] }; $title=($w -split '\|')[4]
+Act $w 100 60; & $P keys 'unsaved'; $n0=(Rail $a).Count; $before=(@(Procs ahmed GRDemo)+@(Procs ahmed GRReports)).ProcessId | sort
+New-Item $flag -Force | Out-Null; Start-Sleep 12; & $P shot "$OUT\5-offline.png"; query session; $during=(@(Procs ahmed GRDemo)+@(Procs ahmed GRReports)).ProcessId | sort
+Ok 'programs keep running while the link is down' ("$before" -eq "$during") "$during"
+Remove-Item $flag; $t=Get-Date; $back=Wait 60 { (L ahmed)[-3..-1] -match 'reconnected' }; $secs=((Get-Date)-$t).TotalSeconds; $wb=Wait 20 { (Rail $a).Count -eq $n0 }; Start-Sleep 3; & $P shot "$OUT\6-back.png"
+$after=(@(Procs ahmed GRDemo)+@(Procs ahmed GRReports)).ProcessId | sort
+Ok 'reconnects by itself, all windows return' ($back -and $wb) ("{0:0.0}s, windows {1} of {2}" -f $secs,(Rail $a).Count,$n0); Ok 'nothing relaunched or duplicated' ("$before" -eq "$after") "$before -> $after"
+$w=(Rail $a | ? { ($_ -split '\|')[4] -eq $title } | select -First 1); if($w){ Act $w 100 60; & $P keys '%s'; Start-Sleep 1 }; Ok 'unsaved text survived the drop' ("$(Saved ahmed)" -match 'unsaved') "$(Saved ahmed)".Replace("`r`n",' / ')
+# --- 6 client killed, sign in again from a new client without starting anything
+$a.Kill(); Start-Sleep 4; $b=Client ahmed ahmed2 @(); $wb=Wait 45 { (Rail $b).Count -eq $n0 }; Start-Sleep 2; & $P shot "$OUT\7-new-client.png"; $after=(@(Procs ahmed GRDemo)+@(Procs ahmed GRReports)).ProcessId | sort
+Ok 'a new client resumes the same session and windows' ($wb -and "$before" -eq "$after") "windows $((Rail $b).Count) of $n0, pids $after"
+}
+query session; foreach($n in 'ahmed','sara','ahmed2'){ Write-Host "--- $n"; L $n | Write-Host }
+Get-Process GRClient,Probe -EA 0 | Stop-Process -Force
+$script:res | ConvertTo-Json | Set-Content "$OUT\results.json"; $f=@($script:res | ? { !$_.pass }).Count; Write-Host "`n$($script:res.Count-$f)/$($script:res.Count) passed"; exit [int]($f -gt 0)
