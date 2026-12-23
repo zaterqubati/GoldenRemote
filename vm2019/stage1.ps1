@@ -7,5 +7,5 @@ New-Item -Force HKLM:\SYSTEM\CurrentControlSet\Control\Network\NewNetworkWindowO
 New-Item -Force HKLM:\SOFTWARE\Microsoft\ServerManager | Out-Null; Set-ItemProperty HKLM:\SOFTWARE\Microsoft\ServerManager DoNotOpenServerManagerAtLogon 1 -Type DWord
 Get-ScheduledTask -TaskName ServerManager -EA 0 | Disable-ScheduledTask | Out-Null; powercfg /change monitor-timeout-ac 0
 $f=Install-WindowsFeature RDS-RD-Server; Say "RDS role success=$($f.Success) restart=$($f.RestartNeeded)"
-Set-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run GRStage2 'cmd /c start /min C:\GR\stage2.cmd'
+Set-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce GRStage2 'cmd /c start /min C:\GR\stage2.cmd'
 Say 'rebooting'; shutdown /r /t 3

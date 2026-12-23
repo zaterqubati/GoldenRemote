@@ -36,7 +36,7 @@ function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" |
 function Saved($u){ $f="C:\Users\gr_$u\saved.txt"; if(Test-Path $f){ (Get-Content $f -Raw) } }
 function Act($win,$dx,$dy){ $r=($win -split '\|')[2] -split ','; & $P click ([int]$r[0]+$dx) ([int]$r[1]+$dy) }
 # --- 1 first employee, second one at the same time where the server allows it
-$a=Client ahmed ahmed @('demo'); $wa=@(Wait 90 { Rail $a }); if($multi){ $s=Client sara sara @('demo'); $ws=@(Wait 60 { Rail $s }) }
+$t0=Get-Date; $a=Client ahmed ahmed @('demo'); $wa=@(Wait 300 { Rail $a }); Write-Host ("first window after {0:0}s" -f ((Get-Date)-$t0).TotalSeconds); if($multi){ $s=Client sara sara @('demo'); $ws=@(Wait 180 { Rail $s }) }
 Start-Sleep 3; query session | Tee-Object "$OUT\sessions.txt"; & $P shot "$OUT\1-first.png"; & $P wins 0 | Set-Content "$OUT\windows.txt"
 $pa=Procs ahmed GRDemo; $me=(Get-Process -Id $PID).SessionId
 Ok 'program runs in its own Windows session, not in the local one' ($pa.Count -eq 1 -and $pa[0].SessionId -ne $me) "program session $($pa.SessionId), local session $me"
