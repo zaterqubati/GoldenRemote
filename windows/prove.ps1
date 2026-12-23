@@ -17,7 +17,10 @@ $ts='HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'; Set-ItemProperty $
 $al='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList'; New-Item -Force "$al\Applications" | Out-Null; Set-ItemProperty $al fDisabledAllowList 0 -Type DWord
 foreach($x in @(@('demo',"$W\apps\demo\GRDemo.exe"),@('reports',"$W\apps\reports\GRReports.exe"))){ $k="$al\Applications\$($x[0])"; New-Item -Force $k | Out-Null; Set-ItemProperty $k Name $x[0]; Set-ItemProperty $k Path $x[1]; Set-ItemProperty $k CommandLineSetting 0 -Type DWord; Set-ItemProperty $k ShowInTSWA 1 -Type DWord }
 icacls "$W\apps\reports" /inheritance:r /grant 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' 'gr_ahmed:(OI)(CI)RX' | Out-Null   # "reports" is permitted to ahmed only
-Set-Service TermService -StartupType Manual; Start-Service TermService; Start-Sleep 3
+# Without the RD Session Host role Windows Server allows only 2 sessions including the console. Install the official role (120-day grace period).
+$f=Install-WindowsFeature RDS-RD-Server; Write-Host "RD Session Host role: success=$($f.Success) restartNeeded=$($f.RestartNeeded) state=$((Get-WindowsFeature RDS-RD-Server).InstallState)"
+Set-Service TermService -StartupType Manual; Restart-Service TermService -Force; Start-Sleep 5
+$t=Get-CimInstance -Namespace root/cimv2/TerminalServices Win32_TerminalServiceSetting; Write-Host "TerminalServerMode=$($t.TerminalServerMode) (1=application server) LicensingType=$($t.LicensingType) $($t.LicensingName)" 
 Write-Host "os: $((Get-CimInstance Win32_OperatingSystem).Caption)  port 3389 listening: $([bool](Get-NetTCPConnection -LocalPort 3389 -State Listen -EA 0))"; query session; & $P shot "$OUT\0-before.png"
 # --- helpers
 $flag="$W\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -WindowStyle Hidden
