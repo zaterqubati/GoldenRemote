@@ -2,7 +2,7 @@
 $ErrorActionPreference='Continue'; $ROOT='C:\GR'; $OUT="$PWD\evidence"; $script:res=@()
 New-Item -Force -ItemType Directory $ROOT,"$ROOT\bin","$ROOT\apps\demo","$ROOT\apps\reports",$OUT | Out-Null
 function Ok($n,$c,$d=''){ $script:res+=[pscustomobject]@{name=$n;pass=[bool]$c;detail="$d"}; Write-Host ("{0} {1}  [{2}]" -f $(if($c){'PASS'}else{'FAIL'}),$n,$d) }
-function Wait($sec,[scriptblock]$b){ $e=(Get-Date).AddSeconds($sec); while((Get-Date) -lt $e){ $r=& $b; if($r){return $r}; Start-Sleep -m 300 } }
+function Wait($sec,[scriptblock]$cond){ $e=(Get-Date).AddSeconds($sec); while((Get-Date) -lt $e){ $r=& $cond; if($r){return $r}; Start-Sleep -m 300 } }
 # --- build
 $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'MSBuild\**\Bin\Roslyn\csc.exe' | select -First 1
 $aximp=Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows" -Recurse -Filter AxImp.exe | ? FullName -match 'x64' | select -Last 1 -Expand FullName
