@@ -26,10 +26,12 @@ class Client : Form {
     ax.Server = host; ax.UserName = user; ax.DesktopWidth = Screen.PrimaryScreen.Bounds.Width; ax.DesktopHeight = Screen.PrimaryScreen.Bounds.Height; ax.ColorDepth = 32;
     var s9 = ax.AdvancedSettings9; s9.RDPPort = port; s9.ClearTextPassword = Environment.GetEnvironmentVariable("GR_PASS"); s9.EnableCredSspSupport = true;
     s9.AuthenticationLevel = 0;   // TEST ONLY: loopback self-signed certificate. The product must verify the server certificate.
-    s9.EnableAutoReconnect = true; s9.MaxReconnectAttempts = 20; s9.keepAliveInterval = 10000; s9.RedirectClipboard = true; s9.RedirectPrinters = false; s9.RedirectDrives = false;
+    s9.EnableAutoReconnect = true; s9.MaxReconnectAttempts = 20; s9.keepAliveInterval = 10000; s9.singleConnectionTimeout = 10; s9.overallConnectionTimeout = 15; s9.RedirectClipboard = true; s9.RedirectPrinters = false; s9.RedirectDrives = false;
     var ns = (IMsRdpClientNonScriptable5)ax.GetOcx(); ns.PromptForCredentials = false; ns.AllowPromptingForCredentials = false; ns.PromptForCredsOnClient = false;
     ax.RemoteProgram2.RemoteProgramMode = true; Go(); }
-  void Go() { try { Log("connecting"); ax.Connect(); } catch (Exception e) { Log("connect error " + e.Message); } }
+  int tries;
+  // the control waits up to 120 s for a stuck first attempt; give up early and retry, then allow slow links more time
+  void Go() { try { if (++tries == 2) { ax.AdvancedSettings9.singleConnectionTimeout = 30; ax.AdvancedSettings9.overallConnectionTimeout = 45; } Log("connecting"); ax.Connect(); } catch (Exception e) { Log("connect error " + e.Message); } }
   void Launch(string alias) { Log("launch " + alias); try { ax.RemoteProgram2.ServerStartProgram(alias.Contains("\\") ? alias : "||" + alias, "", "", false, "", false); } catch (Exception e) { Log("launch error " + e.Message); } }
   void Cmd(string c) { if (c.StartsWith("launch ")) { if (logged) Launch(c.Substring(7)); else want.Enqueue(c.Substring(7)); } else if (c == "quit") { quit = true; if (ax.Connected != 0) ax.Disconnect(); else Close(); } }
   [STAThread] static void Main(string[] a) { Application.ThreadException += (s, e) => File.AppendAllText(a[3], "EXC " + e.Exception + Environment.NewLine); Application.Run(new Client(a)); }

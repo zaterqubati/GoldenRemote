@@ -34,9 +34,9 @@ function L($n){ if(Test-Path "$OUT\$n.log"){ Get-Content "$OUT\$n.log" }else{ @(
 function Rail($c){ @(& $P wins $c.Id | ? { $_ -match '\|RAIL_WINDOW\|' -and $_ -match 'GR Demo' }) }
 function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" | ? { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq "gr_$u" }) }
 function Saved($u){ $f="C:\Users\gr_$u\saved.txt"; if(Test-Path $f){ (Get-Content $f -Raw) } }
-function Act($win,$dx,$dy){ $r=($win -split '\|')[2] -split ','; & $P click ([int]$r[0]+$dx) ([int]$r[1]+$dy) }
+function Act($win,$dx,$dy){ $q=$win -split '\|'; & $P front $q[0] $q[4]; $r=($win -split '\|')[2] -split ','; & $P click ([int]$r[0]+$dx) ([int]$r[1]+$dy) }
 # --- 1 first employee, second one at the same time where the server allows it
-$t0=Get-Date; $a=Client ahmed ahmed @('demo'); $wa=@(Wait 300 { Rail $a }); Write-Host ("first window after {0:0}s" -f ((Get-Date)-$t0).TotalSeconds); if($multi){ $s=Client sara sara @('demo'); $ws=@(Wait 180 { Rail $s }) }
+$t0=Get-Date; $a=Client ahmed ahmed @('demo'); Start-Sleep 6; if(!((L ahmed) -match ' connected')){ Write-Host 'DIAG first attempt is stuck; sockets, dns, relay:'; Get-NetTCPConnection -EA 0 | ? { $_.State -match 'SynSent' -or $_.LocalPort -in 3389,13390 -or $_.OwningProcess -eq $a.Id } | % { "  $($_.State) $($_.LocalAddress):$($_.LocalPort) -> $($_.RemoteAddress):$($_.RemotePort) $((Get-Process -Id $_.OwningProcess -EA 0).Name)" } | Write-Host; Get-DnsClientCache | % { "  dns $($_.Entry) $($_.Status) $($_.Data)" } | Write-Host; Get-Content "$flag.log" -EA 0 | Write-Host }; $wa=@(Wait 300 { Rail $a }); Write-Host ("first window after {0:0}s" -f ((Get-Date)-$t0).TotalSeconds); if($multi){ $s=Client sara sara @('demo'); $ws=@(Wait 180 { Rail $s }) }
 Start-Sleep 3; query session | Tee-Object "$OUT\sessions.txt"; & $P shot "$OUT\1-first.png"; & $P wins 0 | Set-Content "$OUT\windows.txt"
 $pa=Procs ahmed GRDemo; $me=(Get-Process -Id $PID).SessionId
 Ok 'program runs in its own Windows session, not in the local one' ($pa.Count -eq 1 -and $pa[0].SessionId -ne $me) "program session $($pa.SessionId), local session $me"
@@ -62,7 +62,7 @@ $after=(@(Procs ahmed GRDemo)+@(Procs ahmed GRReports)).ProcessId | sort
 Ok 'reconnects by itself, all windows return' ($back -and $wb) ("{0:0.0}s, windows {1} of {2}" -f $secs,(Rail $a).Count,$n0); Ok 'nothing relaunched or duplicated' ("$before" -eq "$after") "$before -> $after"
 $w=(Rail $a | ? { ($_ -split '\|')[4] -eq $title } | select -First 1); if($w){ Act $w 100 60; & $P keys '%s'; Start-Sleep 1 }; Ok 'unsaved text survived the drop' ("$(Saved ahmed)" -match 'unsaved') "$(Saved ahmed)".Replace("`r`n",' / ')
 # --- 6 client killed, sign in again from a new client without starting anything
-$a.Kill(); Start-Sleep 4; $b=Client ahmed ahmed2 @(); $wb=Wait 45 { (Rail $b).Count -eq $n0 }; Start-Sleep 2; & $P shot "$OUT\7-new-client.png"; $after=(@(Procs ahmed GRDemo)+@(Procs ahmed GRReports)).ProcessId | sort
+$a.Kill(); Start-Sleep 4; $b=Client ahmed ahmed2 @(); $wb=Wait 90 { (Rail $b).Count -eq $n0 }; Start-Sleep 2; & $P shot "$OUT\7-new-client.png"; $after=(@(Procs ahmed GRDemo)+@(Procs ahmed GRReports)).ProcessId | sort
 Ok 'a new client resumes the same session and windows' ($wb -and "$before" -eq "$after") "windows $((Rail $b).Count) of $n0, pids $after"
 # --- 6b the whole team at once (needs the RD Session Host role)
 if($multi -and $load){ $c=@{ahmed=$b;sara=$s}; $free0=(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory; $times=@()
@@ -86,5 +86,6 @@ Start-Process cmd.exe '/c C:\GRtmp\t.cmd' -Credential $cr -WorkingDirectory C:\G
 Ok "sara's account cannot read ahmed's files or stop another account's program" ($iso -match 'gr_sara' -and ([regex]::Matches($iso,'(?i)denied')).Count -ge 2) $iso
 }
 query session; foreach($n in @('ahmed','sara','ahmed2')+$load){ Write-Host "--- $n"; L $n | Write-Host }
+Write-Host '--- relay'; Get-Content "$flag.log" -EA 0 | select -First 60 | Write-Host
 Get-Process GRClient,Probe -EA 0 | Stop-Process -Force
 $script:res | ConvertTo-Json | Set-Content "$OUT\results.json"; $f=@($script:res | ? { !$_.pass }).Count; Write-Host "`n$($script:res.Count-$f)/$($script:res.Count) passed"; exit [int]($f -gt 0)
