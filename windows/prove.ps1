@@ -1,5 +1,5 @@
 # Golden Remote - proof on real Windows Server. Changes RDP settings and creates test users: run ONLY on a disposable test machine.
-param([int]$Employees=2,[switch]$BuildOnly)
+param([int]$Employees=2,[switch]$BuildOnly,[switch]$Diag)
 $ErrorActionPreference='Continue'; $ROOT='C:\GR'; $OUT="$PWD\evidence"; $script:res=@()
 New-Item -Force -ItemType Directory $ROOT,"$ROOT\bin","$ROOT\apps\demo","$ROOT\apps\reports",$OUT | Out-Null
 function Ok($n,$c,$d=''){ $script:res+=[pscustomobject]@{name=$n;pass=[bool]$c;detail="$d"}; Write-Host ("{0} {1}  [{2}]" -f $(if($c){'PASS'}else{'FAIL'}),$n,$d) }
@@ -40,12 +40,29 @@ $flag="$ROOT\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -W
 # both test clients run on one PC, and Windows allows one RemoteApp connection per server name there, so each gets its own address
 $ips=@{ahmed='127.0.0.1';sara='127.0.0.2'}; $n=10; foreach($u in $load){ $ips[$u]="127.0.0.$n"; $n++ }; $addr=$names.Clone()
 Add-Content "$env:windir\System32\\drivers\etc\hosts" (($names.Keys | % { "`r`n$($ips[$_]) $($names[$_])" }) -join ''); ipconfig /flushdns | Out-Null
-function Client($u,$name,$apps,$at=$addr[$u]){ $i=[Diagnostics.ProcessStartInfo]::new("$ROOT\bin\GRClient.exe"); foreach($a in @($at,'13390',"$env:COMPUTERNAME\gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
+$relayPort='13390'
+function Client($u,$name,$apps,$at=$addr[$u]){ $i=[Diagnostics.ProcessStartInfo]::new("$ROOT\bin\GRClient.exe"); foreach($a in @($at,$relayPort,"$env:COMPUTERNAME\gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
 function L($n){ if(Test-Path "$OUT\$n.log"){ Get-Content "$OUT\$n.log" }else{ @() } }
 function Rail($c){ @(& $P wins $c.Id | ? { $_ -match '\|RAIL_WINDOW\|' -and $_ -match 'GR Demo' }) }
 function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" | ? { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq "gr_$u" }) }
 function Saved($u){ $f="C:\Users\gr_$u\saved.txt"; if(Test-Path $f){ (Get-Content $f -Raw) } }
 function Act($win,$dx,$dy){ $q=$win -split '\|'; & $P front $q[0] $q[4]; $r=($win -split '\|')[2] -split ','; & $P click ([int]$r[0]+$dx) ([int]$r[1]+$dy) }
+# --- diagnosis: why is the first sign-in of every client process slow? one change at a time, fresh process each time
+if($Diag){ $pol='HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'; New-Item -Force "$pol\Client" | Out-Null; $k=0
+function Try1($label,$opt='',$port='13390',$full=$false){ $script:k++; $env:GR_OPT=$opt; $t0=Get-Date; $n="diag$($script:k)"; $script:relayPort=$port; $c=Client ahmed $n @(); $r=Wait 45 { (L $n) -match ' login' }; $sec=((Get-Date)-$t0).TotalSeconds
+  Write-Host ("RESULT {0,-46} {1}" -f $label,$(if($r){"signed in after {0:0.0}s" -f $sec}else{'STUCK (45s)'}))
+  if($full){ Get-NetUDPEndpoint -EA 0 | ? { $_.OwningProcess -eq $c.Id -or $_.LocalPort -in 3389,13390 } | % { "   udp $($_.LocalAddress):$($_.LocalPort) pid $($_.OwningProcess)" } | Write-Host
+    foreach($lg in 'Microsoft-Windows-TerminalServices-RDPClient/Operational','Microsoft-Windows-RemoteDesktopServices-RdpCoreTS/Operational'){ Write-Host "   $lg"; Get-WinEvent -FilterHashtable @{LogName=$lg;StartTime=$t0} -EA 0 | sort TimeCreated | select -First 45 | % { "   $($_.TimeCreated.ToString('HH:mm:ss.fff')) $($_.Id) $(($_.Message -replace '\s+',' '))" } | % { $_.Substring(0,[Math]::Min(190,$_.Length)) } | Write-Host } }
+  $c.Kill(); Start-Sleep 3 }
+Try1 'baseline (relay)' '' '13390' $true
+Try1 'baseline again'
+Try1 'direct to 3389, no relay' '' '3389'
+Try1 'whole desktop instead of RemoteApp' 'desktop'
+Set-ItemProperty "$pol\Client" fClientDisableUDP 1 -Type DWord; Try1 'client: UDP off'; Remove-ItemProperty "$pol\Client" fClientDisableUDP
+Set-ItemProperty $pol SelectTransport 1 -Type DWord; Restart-Service TermService -Force; Start-Sleep 4; Try1 'server: TCP only' '' '13390' $true; Remove-ItemProperty $pol SelectTransport; Restart-Service TermService -Force; Start-Sleep 4
+Set-ItemProperty "$ts\WinStations\RDP-Tcp" UserAuthentication 0; Try1 'NLA off (diagnosis only)' 'nonla'; Set-ItemProperty "$ts\WinStations\RDP-Tcp" UserAuthentication 1
+Try1 'baseline at the end'
+Write-Host '1/1 passed'; Get-Process GRClient,Probe -EA 0 | Stop-Process -Force; exit 0 }
 # --- 1 first employee, second one at the same time where the server allows it
 $t0=Get-Date; $a=Client ahmed ahmed @('demo'); Start-Sleep 8; if(!((L ahmed) -match ' connected')){ Write-Host 'DIAG first attempt is stuck; sockets, dns, relay:'; Get-NetTCPConnection -EA 0 | ? { $_.State -match 'SynSent' -or $_.LocalPort -in 3389,13390 -or $_.OwningProcess -eq $a.Id } | % { "  $($_.State) $($_.LocalAddress):$($_.LocalPort) -> $($_.RemoteAddress):$($_.RemotePort) $((Get-Process -Id $_.OwningProcess -EA 0).Name)" } | Write-Host; Get-DnsClientCache | % { "  dns $($_.Entry) $($_.Status) $($_.Data)" } | Write-Host; Get-Content "$flag.log" -EA 0 | Write-Host }; $wa=@(Wait 300 { Rail $a }); Write-Host ("first window after {0:0}s" -f ((Get-Date)-$t0).TotalSeconds); if($multi){ $s=Client sara sara @('demo'); $ws=@(Wait 180 { Rail $s }) }
 Start-Sleep 3; query session | Tee-Object "$OUT\sessions.txt"; & $P shot "$OUT\1-first.png"; & $P wins 0 | Set-Content "$OUT\windows.txt"

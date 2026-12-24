@@ -24,11 +24,12 @@ class Client : Form {
       if (lost == DateTime.MinValue) lost = DateTime.Now; var t = new System.Windows.Forms.Timer { Interval = 1500 }; t.Tick += (q, w) => { t.Stop(); Go(); }; t.Start(); };
     new Thread(() => { string l; while ((l = Console.In.ReadLine()) != null) { var c = l.Trim(); BeginInvoke(new Action(() => Cmd(c))); } }) { IsBackground = true }.Start();
     ax.Server = host; ax.UserName = user; ax.DesktopWidth = Screen.PrimaryScreen.Bounds.Width; ax.DesktopHeight = Screen.PrimaryScreen.Bounds.Height; ax.ColorDepth = 32;
-    var s9 = ax.AdvancedSettings9; s9.RDPPort = port; s9.ClearTextPassword = Environment.GetEnvironmentVariable("GR_PASS"); s9.EnableCredSspSupport = true;
+    var s9 = ax.AdvancedSettings9; s9.RDPPort = port; s9.ClearTextPassword = Environment.GetEnvironmentVariable("GR_PASS"); var opt = Environment.GetEnvironmentVariable("GR_OPT") ?? ""; s9.EnableCredSspSupport = !opt.Contains("nonla");
     s9.AuthenticationLevel = 1;   // refuse a server whose certificate is not trusted or does not match its name
     s9.EnableAutoReconnect = true; s9.MaxReconnectAttempts = 20; s9.keepAliveInterval = 10000; s9.RedirectClipboard = true; s9.RedirectPrinters = false; s9.RedirectDrives = false;
     var ns = (IMsRdpClientNonScriptable5)ax.GetOcx(); ns.PromptForCredentials = false; ns.AllowPromptingForCredentials = false; ns.PromptForCredsOnClient = false;
-    ax.RemoteProgram2.RemoteProgramMode = true; Go(); }
+    ax.RemoteProgram2.RemoteProgramMode = !opt.Contains("desktop");   // GR_OPT is for diagnosis only
+    Go(); }
   int tries, attempt; bool giveUp;
   // own watchdog: the control can sit 120 s in a stuck attempt, so give up earlier and retry; later attempts get more time for slow links
   void Go() { try { int me = ++attempt; int sec = ++tries == 1 ? 25 : 60; Log("connecting"); ax.Connect();

@@ -2,6 +2,7 @@ name: server2019-team
 # Installs the official Windows Server 2019 evaluation in a throw-away VM, adds the RD Session Host role, reboots, and signs 15 employees in at once.
 on:
   workflow_dispatch:
+    inputs: { mode: { type: choice, options: [prove, diag], default: prove } }
 permissions: { contents: write }
 jobs:
   build:
@@ -35,7 +36,7 @@ jobs:
           curl -sSfL --retry 3 -o win.iso "https://go.microsoft.com/fwlink/p/?LinkID=2195167&clcid=0x409&culture=en-us&country=US"; ls -l win.iso; sha256sum win.iso
           URL=$(gh api repos/PowerShell/PowerShell/releases --jq '[.[]|select(.tag_name|startswith("v7.4"))][0].assets[]|select(.name|endswith("win-x64.zip")).browser_download_url'); echo "$URL"
           mkdir -p cfg/GR/src && curl -sSfL -o cfg/pwsh.zip "$URL"
-          cp -r built/bin built/apps vm2019/stage2.cmd cfg/GR/; cp windows/* cfg/GR/src/; cp vm2019/stage1.ps1 cfg/; sed -i 's/$/\r/' cfg/GR/stage2.cmd
+          cp -r built/bin built/apps vm2019/stage2.cmd cfg/GR/; cp windows/* cfg/GR/src/; cp vm2019/stage1.ps1 cfg/; [ '${{ inputs.mode }}' = diag ] && sed -i 's/-Employees 15/-Employees 2 -Diag/' cfg/GR/stage2.cmd; sed -i 's/$/\r/' cfg/GR/stage2.cmd
           PW="Gr1-$(openssl rand -hex 12)"; echo "::add-mask::$PW"; sed "s/@PW@/$PW/g" vm2019/autounattend.xml > cfg/autounattend.xml
           genisoimage -quiet -J -joliet-long -r -V GRCFG -o cfg.iso cfg
         env: { GH_TOKEN: "${{ github.token }}" }
