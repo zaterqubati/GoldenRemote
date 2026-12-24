@@ -23,12 +23,21 @@ foreach($x in @(@('demo',"$ROOT\apps\demo\GRDemo.exe"),@('reports',"$ROOT\apps\r
 icacls "$ROOT\apps\reports" /inheritance:r /grant 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' 'gr_ahmed:(OI)(CI)RX' | Out-Null   # "reports" is permitted to ahmed only
 Set-Service TermService -StartupType Manual; Start-Service TermService; Start-Sleep 3
 $t=Get-CimInstance -Namespace root/cimv2/TerminalServices Win32_TerminalServiceSetting; Write-Host "TerminalServerMode=$($t.TerminalServerMode) (1=application server) "
+# the server gets its own certificate, and the employee's computer is told to trust it (the installer will do this in the product)
+$names=@{}; foreach($u in @('ahmed','sara')+$load){ $names[$u]="gr-$u.golden.test" }
+$cert=New-SelfSignedCertificate -DnsName ([string[]]($names.Values)) -CertStoreLocation Cert:\LocalMachine\My -Provider 'Microsoft RSA SChannel Cryptographic Provider' -KeySpec KeyExchange -NotAfter (Get-Date).AddDays(3)
+$thumb=$cert.Thumbprint; $cert=Get-Item "Cert:\LocalMachine\My\$thumb"; Export-Certificate -Cert "Cert:\LocalMachine\My\$thumb" -FilePath "$ROOT\server.cer" | Out-Null; certutil -addstore Root "$ROOT\server.cer" | Out-Null
+$key=[Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert); $kf=Get-ChildItem "$env:ProgramData\Microsoft\Crypto\RSA\MachineKeys","$env:ProgramData\Microsoft\Crypto\Keys" -Filter $key.Key.UniqueName -EA 0 | select -First 1
+icacls $kf.FullName /grant 'NETWORK SERVICE:R' | Out-Null
+$g=Get-CimInstance -Namespace root/cimv2/TerminalServices Win32_TSGeneralSetting -Filter "TerminalName='RDP-tcp'"; Set-CimInstance -InputObject $g -Property @{SSLCertificateSHA1Hash=$thumb}
+Write-Host "server certificate set: $((Get-CimInstance -Namespace root/cimv2/TerminalServices Win32_TSGeneralSetting).SSLCertificateSHA1Hash -eq $thumb) key file: $([bool]$kf)"
 $multi=$t.TerminalServerMode -eq 1   # without the RD Session Host role (needs a reboot) only one employee fits beside the console 
 Write-Host "os: $((Get-CimInstance Win32_OperatingSystem).Caption)  port 3389 listening: $([bool](Get-NetTCPConnection -LocalPort 3389 -State Listen -EA 0))"; query session; & $P shot "$OUT\0-before.png"
 # --- helpers
 $flag="$ROOT\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -WindowStyle Hidden
 # both test clients run on one PC, and Windows allows one RemoteApp connection per server name there, so each gets its own address
-$addr=@{ahmed='127.0.0.1';sara='127.0.0.2'}; $n=10; foreach($u in $load){ $addr[$u]="127.0.0.$n"; $n++ }
+$ips=@{ahmed='127.0.0.1';sara='127.0.0.2'}; $n=10; foreach($u in $load){ $ips[$u]="127.0.0.$n"; $n++ }; $addr=$names.Clone(); $addr['fake']='127.0.0.99'; $pw['fake']='none'
+Add-Content "$env:windir\\System32\\drivers\\etc\\hosts" (($names.Keys | % { "`r`n$($ips[$_]) $($names[$_])" }) -join ''); ipconfig /flushdns | Out-Null
 function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$ROOT\bin\GRClient.exe"); foreach($a in @($addr[$u],'13390',"gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
 function L($n){ if(Test-Path "$OUT\$n.log"){ Get-Content "$OUT\$n.log" }else{ @() } }
 function Rail($c){ @(& $P wins $c.Id | ? { $_ -match '\|RAIL_WINDOW\|' -and $_ -match 'GR Demo' }) }
@@ -36,7 +45,7 @@ function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" |
 function Saved($u){ $f="C:\Users\gr_$u\saved.txt"; if(Test-Path $f){ (Get-Content $f -Raw) } }
 function Act($win,$dx,$dy){ $q=$win -split '\|'; & $P front $q[0] $q[4]; $r=($win -split '\|')[2] -split ','; & $P click ([int]$r[0]+$dx) ([int]$r[1]+$dy) }
 # --- 1 first employee, second one at the same time where the server allows it
-$t0=Get-Date; $a=Client ahmed ahmed @('demo'); Start-Sleep 6; if(!((L ahmed) -match ' connected')){ Write-Host 'DIAG first attempt is stuck; sockets, dns, relay:'; Get-NetTCPConnection -EA 0 | ? { $_.State -match 'SynSent' -or $_.LocalPort -in 3389,13390 -or $_.OwningProcess -eq $a.Id } | % { "  $($_.State) $($_.LocalAddress):$($_.LocalPort) -> $($_.RemoteAddress):$($_.RemotePort) $((Get-Process -Id $_.OwningProcess -EA 0).Name)" } | Write-Host; Get-DnsClientCache | % { "  dns $($_.Entry) $($_.Status) $($_.Data)" } | Write-Host; Get-Content "$flag.log" -EA 0 | Write-Host }; $wa=@(Wait 300 { Rail $a }); Write-Host ("first window after {0:0}s" -f ((Get-Date)-$t0).TotalSeconds); if($multi){ $s=Client sara sara @('demo'); $ws=@(Wait 180 { Rail $s }) }
+$t0=Get-Date; $a=Client ahmed ahmed @('demo'); Start-Sleep 8; if(!((L ahmed) -match ' connected')){ Write-Host 'DIAG first attempt is stuck; sockets, dns, relay:'; Get-NetTCPConnection -EA 0 | ? { $_.State -match 'SynSent' -or $_.LocalPort -in 3389,13390 -or $_.OwningProcess -eq $a.Id } | % { "  $($_.State) $($_.LocalAddress):$($_.LocalPort) -> $($_.RemoteAddress):$($_.RemotePort) $((Get-Process -Id $_.OwningProcess -EA 0).Name)" } | Write-Host; Get-DnsClientCache | % { "  dns $($_.Entry) $($_.Status) $($_.Data)" } | Write-Host; Get-Content "$flag.log" -EA 0 | Write-Host }; $wa=@(Wait 300 { Rail $a }); Write-Host ("first window after {0:0}s" -f ((Get-Date)-$t0).TotalSeconds); if($multi){ $s=Client sara sara @('demo'); $ws=@(Wait 180 { Rail $s }) }
 Start-Sleep 3; query session | Tee-Object "$OUT\sessions.txt"; & $P shot "$OUT\1-first.png"; & $P wins 0 | Set-Content "$OUT\windows.txt"
 $pa=Procs ahmed GRDemo; $me=(Get-Process -Id $PID).SessionId
 Ok 'program runs in its own Windows session, not in the local one' ($pa.Count -eq 1 -and $pa[0].SessionId -ne $me) "program session $($pa.SessionId), local session $me"
@@ -73,6 +82,8 @@ $free1=(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory; query session
 Ok "$($c.Count) employees at the same time, each with his own session and only his own windows" ($own -eq $c.Count -and @($ids | sort -Unique).Count -eq $c.Count) "ok=$own, distinct sessions=$(@($ids | sort -Unique).Count), sign-in median $([int]($times | sort)[[int]($times.Count/2)])s, memory per added employee (server+client on this one machine) $([int](($free0-$free1)/1024/$load.Count)) MB; $($wrong -join ', ')"
 $one=$load[-1]; $r=@(Rail $c[$one]); if($r){ Act $r[0] 100 60; & $P keys 'last one'; & $P keys '%s'; Start-Sleep 2 }; Ok 'typing still works with everyone signed in, and lands only in that account' ("$(Saved $one)".Trim() -eq 'last one' -and "$(Saved ahmed)" -notmatch 'last one' -and "$(Saved sara)" -notmatch 'last one') "saved='$("$(Saved $one)".Trim())'"
 foreach($u in $load){ $c[$u].Kill() }; Start-Sleep 3 }
+# --- 6c a server that cannot prove its name must be refused, before any password is sent
+$x=Client fake fake @('demo'); Start-Sleep 20; $l=L fake; Ok 'client refuses a server whose certificate does not match' (($l -match 'disconnected') -and !($l -match ' connected| login')) (($l | select -First 2) -join ' ; '); $x.Kill()
 # --- 7 sara signs in; ahmed's client goes away first when only one fits, his session is signed off
 $sess=$pa[0].SessionId; $b.StandardInput.WriteLine('quit'); Start-Sleep 3
 if(!$multi){ logoff $sess; Start-Sleep 4; $s=Client sara sara @('demo'); $ws=@(Wait 90 { Rail $s }) }
@@ -85,7 +96,7 @@ $cr=[pscredential]::new('gr_sara',(ConvertTo-SecureString $pw.sara -AsPlainText 
 Start-Process cmd.exe '/c C:\GRtmp\t.cmd' -Credential $cr -WorkingDirectory C:\GRtmp -Wait; $iso=(Get-Content C:\GRtmp\r.txt -EA 0) -join ' | '
 Ok "sara's account cannot read ahmed's files or stop another account's program" ($iso -match 'gr_sara' -and ([regex]::Matches($iso,'(?i)denied')).Count -ge 2) $iso
 }
-query session; foreach($n in @('ahmed','sara','ahmed2')+$load){ Write-Host "--- $n"; L $n | Write-Host }
+query session; foreach($n in @('ahmed','sara','ahmed2','fake')+$load){ Write-Host "--- $n"; L $n | Write-Host }
 Write-Host '--- relay'; Get-Content "$flag.log" -EA 0 | select -First 60 | Write-Host
 Get-Process GRClient,Probe -EA 0 | Stop-Process -Force
 $script:res | ConvertTo-Json | Set-Content "$OUT\results.json"; $f=@($script:res | ? { !$_.pass }).Count; Write-Host "`n$($script:res.Count-$f)/$($script:res.Count) passed"; exit [int]($f -gt 0)
