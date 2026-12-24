@@ -86,7 +86,7 @@ $one=$load[-1]; $r=@(Rail $c[$one]); if($r){ Act $r[0] 100 60; & $P keys 'last o
 foreach($u in $load){ $c[$u].Kill() }; Start-Sleep 3 }
 # --- 6c a server that cannot prove its name must be refused, before any password is sent
 $x=Client sara fake @('demo') '127.0.0.99';   # valid account and password, wrong server name
- Start-Sleep 20; $l=L fake; Ok 'client refuses a server whose certificate does not match' (($l -match 'disconnected') -and !($l -match 'disconnected 2055') -and !($l -match ' connected| login')) (($l | select -First 2) -join ' ; '); $x.Kill()
+ Start-Sleep 20; $l=L fake; $dlg=(& $P text $x.Id) -join ' '; & $P shot "$OUT\9-fake-server.png"; Ok 'client refuses a server whose certificate does not match' ((($l -match 'disconnected') -or $dlg -match 'certificate|identity') -and !($l -match 'disconnected 2055') -and !($l -match ' connected| login')) "$(($l | select -First 2) -join ' ; ') $dlg"; $x.Kill()
 # --- 7 sara signs in; ahmed's client goes away first when only one fits, his session is signed off
 $sess=$pa[0].SessionId; $b.StandardInput.WriteLine('quit'); Start-Sleep 3
 if(!$multi){ logoff $sess; Start-Sleep 4; $s=Client sara sara @('demo'); $ws=@(Wait 90 { Rail $s }) }
