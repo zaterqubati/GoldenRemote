@@ -33,6 +33,8 @@ $g=Get-CimInstance -Namespace root/cimv2/TerminalServices Win32_TSGeneralSetting
 Write-Host "server certificate set: $((Get-CimInstance -Namespace root/cimv2/TerminalServices Win32_TSGeneralSetting).SSLCertificateSHA1Hash -eq $thumb) key file: $([bool]$kf)"
 # test only: client and server are the same computer here, so allow it to sign in to itself under these names
 Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\MSV1_0 BackConnectionHostNames ([string[]]($names.Values)) -Type MultiString
+# the RDP control waits 2 minutes for the Windows audio service when it is set to start but is not running (this computer is also the client)
+Start-Service Audiosrv -EA 0; if((Get-Service Audiosrv).Status -ne 'Running'){ Set-Service Audiosrv -StartupType Manual }; Write-Host "audio service: $((Get-Service Audiosrv).Status) $((Get-Service Audiosrv).StartType)"
 $multi=$t.TerminalServerMode -eq 1   # without the RD Session Host role (needs a reboot) only one employee fits beside the console 
 Write-Host "os: $((Get-CimInstance Win32_OperatingSystem).Caption)  port 3389 listening: $([bool](Get-NetTCPConnection -LocalPort 3389 -State Listen -EA 0))"; query session; & $P shot "$OUT\0-before.png"
 # --- helpers
