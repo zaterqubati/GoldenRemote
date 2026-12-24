@@ -22,11 +22,12 @@ class Client : Form {
       bool retry = giveUp; giveUp = false; bool final_ = !retry && (quit || ext == 11 || ext == 12 || ext == 2 || ext == 5 || x.discReason == 1 && ext == 0 || x.discReason == 2055 || x.discReason == 2825);
       if (final_) { Log("end"); BeginInvoke(new Action(Close)); return; }
       if (lost == DateTime.MinValue) lost = DateTime.Now; var t = new System.Windows.Forms.Timer { Interval = 1500 }; t.Tick += (q, w) => { t.Stop(); Go(); }; t.Start(); };
-    new Thread(() => { string l; while ((l = Console.In.ReadLine()) != null) { var c = l.Trim(); BeginInvoke(new Action(() => Cmd(c))); } }) { IsBackground = true }.Start();
+    if (!(Environment.GetEnvironmentVariable("GR_OPT") ?? "").Contains("nostdin")) new Thread(() => { string l; while ((l = Console.In.ReadLine()) != null) { var c = l.Trim(); BeginInvoke(new Action(() => Cmd(c))); } }) { IsBackground = true }.Start();
     ax.Server = host; ax.UserName = user; ax.DesktopWidth = Screen.PrimaryScreen.Bounds.Width; ax.DesktopHeight = Screen.PrimaryScreen.Bounds.Height; ax.ColorDepth = 32;
     var s9 = ax.AdvancedSettings9; s9.RDPPort = port; s9.ClearTextPassword = Environment.GetEnvironmentVariable("GR_PASS"); var opt = Environment.GetEnvironmentVariable("GR_OPT") ?? ""; s9.EnableCredSspSupport = !opt.Contains("nonla");
     s9.AuthenticationLevel = 1;   // refuse a server whose certificate is not trusted or does not match its name
-    s9.EnableAutoReconnect = true; s9.MaxReconnectAttempts = 20; s9.keepAliveInterval = 10000; s9.RedirectClipboard = true; s9.RedirectPrinters = false; s9.RedirectDrives = false;
+    s9.EnableAutoReconnect = true; s9.MaxReconnectAttempts = 20; s9.keepAliveInterval = 10000; s9.RedirectClipboard = true; s9.RedirectPrinters = false; s9.RedirectDrives = false; if (opt.Contains("nored")) { s9.RedirectSmartCards = false; s9.RedirectPorts = false; s9.RedirectDevices = false; s9.RedirectPOSDevices = false; s9.AudioRedirectionMode = 2; s9.AudioCaptureRedirectionMode = false; s9.VideoPlaybackMode = 0; s9.BitmapPersistence = 0; }
+    if (opt.Contains("nogw")) { ax.TransportSettings2.GatewayUsageMethod = 0; ax.TransportSettings2.GatewayProfileUsageMethod = 1; s9.NetworkConnectionType = 6; s9.BandwidthDetection = false; }
     var ns = (IMsRdpClientNonScriptable5)ax.GetOcx(); ns.PromptForCredentials = false; ns.AllowPromptingForCredentials = false; ns.PromptForCredsOnClient = false;
     ax.RemoteProgram2.RemoteProgramMode = !opt.Contains("desktop");   // GR_OPT is for diagnosis only
     Go(); }

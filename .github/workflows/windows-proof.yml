@@ -1,6 +1,7 @@
 name: windows-proof
 on:
   workflow_dispatch:
+    inputs: { mode: { type: choice, options: [prove, diag], default: prove } }
 permissions: { contents: write }
 jobs:
   prove:
@@ -10,7 +11,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Prove
         shell: pwsh
-        run: ./windows/prove.ps1
+        run: ./windows/prove.ps1 ${{ inputs.mode == 'diag' && '-Diag' || '' }}
       - name: Save evidence to its own branch
         if: always()
         shell: bash
