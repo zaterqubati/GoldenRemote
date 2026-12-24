@@ -31,14 +31,16 @@ $key=[Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPr
 icacls $kf.FullName /grant 'NETWORK SERVICE:R' | Out-Null
 $g=Get-CimInstance -Namespace root/cimv2/TerminalServices Win32_TSGeneralSetting -Filter "TerminalName='RDP-tcp'"; Set-CimInstance -InputObject $g -Property @{SSLCertificateSHA1Hash=$thumb}
 Write-Host "server certificate set: $((Get-CimInstance -Namespace root/cimv2/TerminalServices Win32_TSGeneralSetting).SSLCertificateSHA1Hash -eq $thumb) key file: $([bool]$kf)"
+# test only: client and server are the same computer here, so allow it to sign in to itself under these names
+Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\MSV1_0 BackConnectionHostNames ([string[]]($names.Values)) -Type MultiString
 $multi=$t.TerminalServerMode -eq 1   # without the RD Session Host role (needs a reboot) only one employee fits beside the console 
 Write-Host "os: $((Get-CimInstance Win32_OperatingSystem).Caption)  port 3389 listening: $([bool](Get-NetTCPConnection -LocalPort 3389 -State Listen -EA 0))"; query session; & $P shot "$OUT\0-before.png"
 # --- helpers
 $flag="$ROOT\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -WindowStyle Hidden
 # both test clients run on one PC, and Windows allows one RemoteApp connection per server name there, so each gets its own address
 $ips=@{ahmed='127.0.0.1';sara='127.0.0.2'}; $n=10; foreach($u in $load){ $ips[$u]="127.0.0.$n"; $n++ }; $addr=$names.Clone(); $addr['fake']='127.0.0.99'; $pw['fake']='none'
-Add-Content "$env:windir\\System32\\drivers\\etc\\hosts" (($names.Keys | % { "`r`n$($ips[$_]) $($names[$_])" }) -join ''); ipconfig /flushdns | Out-Null
-function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$ROOT\bin\GRClient.exe"); foreach($a in @($addr[$u],'13390',"gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
+Add-Content "$env:windir\System32\\drivers\etc\hosts" (($names.Keys | % { "`r`n$($ips[$_]) $($names[$_])" }) -join ''); ipconfig /flushdns | Out-Null
+function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$ROOT\bin\GRClient.exe"); foreach($a in @($addr[$u],'13390',"$env:COMPUTERNAME\gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
 function L($n){ if(Test-Path "$OUT\$n.log"){ Get-Content "$OUT\$n.log" }else{ @() } }
 function Rail($c){ @(& $P wins $c.Id | ? { $_ -match '\|RAIL_WINDOW\|' -and $_ -match 'GR Demo' }) }
 function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" | ? { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq "gr_$u" }) }
