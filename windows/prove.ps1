@@ -38,9 +38,9 @@ Write-Host "os: $((Get-CimInstance Win32_OperatingSystem).Caption)  port 3389 li
 # --- helpers
 $flag="$ROOT\cut"; $relay=Start-Process $P "relay 13390 3389 $flag" -PassThru -WindowStyle Hidden
 # both test clients run on one PC, and Windows allows one RemoteApp connection per server name there, so each gets its own address
-$ips=@{ahmed='127.0.0.1';sara='127.0.0.2'}; $n=10; foreach($u in $load){ $ips[$u]="127.0.0.$n"; $n++ }; $addr=$names.Clone(); $addr['fake']='127.0.0.99'; $pw['fake']='none'
+$ips=@{ahmed='127.0.0.1';sara='127.0.0.2'}; $n=10; foreach($u in $load){ $ips[$u]="127.0.0.$n"; $n++ }; $addr=$names.Clone()
 Add-Content "$env:windir\System32\\drivers\etc\hosts" (($names.Keys | % { "`r`n$($ips[$_]) $($names[$_])" }) -join ''); ipconfig /flushdns | Out-Null
-function Client($u,$name,$apps){ $i=[Diagnostics.ProcessStartInfo]::new("$ROOT\bin\GRClient.exe"); foreach($a in @($addr[$u],'13390',"$env:COMPUTERNAME\gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
+function Client($u,$name,$apps,$at=$addr[$u]){ $i=[Diagnostics.ProcessStartInfo]::new("$ROOT\bin\GRClient.exe"); foreach($a in @($at,'13390',"$env:COMPUTERNAME\gr_$u","$OUT\$name.log")+$apps){ $i.ArgumentList.Add($a) }; $i.UseShellExecute=$false; $i.RedirectStandardInput=$true; $i.Environment['GR_PASS']=$pw[$u]; [Diagnostics.Process]::Start($i) }
 function L($n){ if(Test-Path "$OUT\$n.log"){ Get-Content "$OUT\$n.log" }else{ @() } }
 function Rail($c){ @(& $P wins $c.Id | ? { $_ -match '\|RAIL_WINDOW\|' -and $_ -match 'GR Demo' }) }
 function Procs($u,$n){ @(Get-CimInstance Win32_Process -Filter "Name='$n.exe'" | ? { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq "gr_$u" }) }
@@ -85,7 +85,8 @@ Ok "$($c.Count) employees at the same time, each with his own session and only h
 $one=$load[-1]; $r=@(Rail $c[$one]); if($r){ Act $r[0] 100 60; & $P keys 'last one'; & $P keys '%s'; Start-Sleep 2 }; Ok 'typing still works with everyone signed in, and lands only in that account' ("$(Saved $one)".Trim() -eq 'last one' -and "$(Saved ahmed)" -notmatch 'last one' -and "$(Saved sara)" -notmatch 'last one') "saved='$("$(Saved $one)".Trim())'"
 foreach($u in $load){ $c[$u].Kill() }; Start-Sleep 3 }
 # --- 6c a server that cannot prove its name must be refused, before any password is sent
-$x=Client fake fake @('demo'); Start-Sleep 20; $l=L fake; Ok 'client refuses a server whose certificate does not match' (($l -match 'disconnected') -and !($l -match ' connected| login')) (($l | select -First 2) -join ' ; '); $x.Kill()
+$x=Client sara fake @('demo') '127.0.0.99';   # valid account and password, wrong server name
+ Start-Sleep 20; $l=L fake; Ok 'client refuses a server whose certificate does not match' (($l -match 'disconnected') -and !($l -match 'disconnected 2055') -and !($l -match ' connected| login')) (($l | select -First 2) -join ' ; '); $x.Kill()
 # --- 7 sara signs in; ahmed's client goes away first when only one fits, his session is signed off
 $sess=$pa[0].SessionId; $b.StandardInput.WriteLine('quit'); Start-Sleep 3
 if(!$multi){ logoff $sess; Start-Sleep 4; $s=Client sara sara @('demo'); $ws=@(Wait 90 { Rail $s }) }
