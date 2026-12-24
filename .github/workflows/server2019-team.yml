@@ -33,11 +33,11 @@ jobs:
           mkdir -p cfg/GR/src && curl -sSfL -o cfg/pwsh.zip "$URL"
           cp -r built/bin built/apps vm2019/stage2.cmd cfg/GR/; cp windows/* cfg/GR/src/; cp vm2019/stage1.ps1 cfg/; sed -i 's/$/\r/' cfg/GR/stage2.cmd
           PW="Gr1-$(openssl rand -hex 12)"; echo "::add-mask::$PW"; sed "s/@PW@/$PW/g" vm2019/autounattend.xml > cfg/autounattend.xml
-          genisoimage -quiet -J -joliet-long -r -V GRCFG -o cfg.iso cfg; qemu-img create -q -f qcow2 disk.qcow2 60G
+          genisoimage -quiet -J -joliet-long -r -V GRCFG -o cfg.iso cfg
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Prove
         run: |
-          sudo python3 vm2019/host.py 95 qemu-system-x86_64 -enable-kvm -machine q35 -cpu host,hv_relaxed,hv_vapic,hv_time,hv_spinlocks=0x1fff -smp 4 -m 12288 \
+          sudo python3 vm2019/host.py 95 -enable-kvm -machine q35 -smp 4 -m 12288 \
             -drive file=disk.qcow2,if=ide,index=0,cache=unsafe,discard=unmap -drive file=win.iso,if=ide,index=1,media=cdrom,readonly=on -drive file=cfg.iso,if=ide,index=2,media=cdrom,readonly=on \
             -nic user,model=e1000e -vga std -display none -monitor unix:/tmp/mon,server,nowait
           cat evidence/output.txt; grep -qE '^([0-9]+)/\1 passed' evidence/output.txt
