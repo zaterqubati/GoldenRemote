@@ -1,0 +1,3 @@
+4680|RAIL_WINDOW|156,156,768,525|False|Document - WordPad (Remote)
+4680|WindowsForms10.Window.8.app.0.1ca0192_r6_ad1|-3000,-3000,200,150|True|
+4680|WindowsForms10.Window.8.app.0.1ca0192_r6_ad1|274,84,476,559|False|Golden Remote

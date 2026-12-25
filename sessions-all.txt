@@ -1,0 +1,19 @@
+ SESSIONNAME       USERNAME                 ID  STATE   TYPE        DEVICE 
+ services                                    0  Disc                        
+>console           Administrator             1  Active                      
+ rdp-tcp#2         gr_ahmed                  2  Active                      
+ rdp-tcp#3         gr_sara                   3  Active                      
+ rdp-tcp#4         gr_load01                 4  Active                      
+ rdp-tcp#5         gr_load02                 5  Active                      
+ rdp-tcp#6         gr_load03                 6  Active                      
+ rdp-tcp#7         gr_load04                 7  Active                      
+ rdp-tcp#8         gr_load05                 8  Active                      
+ rdp-tcp#9         gr_load06                 9  Active                      
+ rdp-tcp#10        gr_load07                10  Active                      
+ rdp-tcp#11        gr_load08                11  Active                      
+ rdp-tcp#12        gr_load09                12  Active                      
+ rdp-tcp#13        gr_load10                13  Active                      
+ rdp-tcp#14        gr_load11                14  Active                      
+ rdp-tcp#15        gr_load12                15  Active                      
+ rdp-tcp#16        gr_load13                16  Active                      
+ rdp-tcp                                 65536  Listen                      

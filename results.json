@@ -1,0 +1,107 @@
+[
+  {
+    "name": "installers finish; service runs by itself",
+    "pass": true,
+    "detail": "Running"
+  },
+  {
+    "name": "server data is closed to employees",
+    "pass": true,
+    "detail": "NT AUTHORITY\\SYSTEM,BUILTIN\\Administrators"
+  },
+  {
+    "name": "admin panel opens with a trusted certificate",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "wrong password is explained in the client",
+    "pass": true,
+    "detail": "Text|اسم الحساب أو كلمة المرور غير صحيحة.|True"
+  },
+  {
+    "name": "client shows the permitted programs only",
+    "pass": true,
+    "detail": "Button|فتح Onyx Pro (تجربة)|True Button|فتح التقارير|True"
+  },
+  {
+    "name": "icon opens the document program on the server; only its window appears here",
+    "pass": true,
+    "detail": "12.3s, session 2: 4680|RAIL_WINDOW|156,156,768,525|False|WordPad (Remote)"
+  },
+  {
+    "name": "no server desktop is shown",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "panel shows it as open",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "second click respects the limit of one copy",
+    "pass": true,
+    "detail": "Text|البرنامج مفتوح عندك. ابحث عن نافذته في شريط المهام.|True"
+  },
+  {
+    "name": "employee writes and saves a document on the server",
+    "pass": true,
+    "detail": "C:\\Users\\gr_ahmed\\Documents\\golden1.rtf 319 bytes"
+  },
+  {
+    "name": "Arabic text is in the saved document",
+    "pass": true,
+    "detail": "lang1025\\'dd\\'c7\\'ca\\'e6\\'d1\\'c9 \\'d1\\'de\\'e3\\f1\\ltrch\\lang1033  1001 test\\lang9\\par } \u0000"
+  },
+  {
+    "name": "second program opens in the same session",
+    "pass": true,
+    "detail": "session 2"
+  },
+  {
+    "name": "client tells the employee that the link dropped",
+    "pass": true,
+    "detail": "Text|انقطع الاتصال. جارٍ إعادة الاتصال، وعملك محفوظ في جلستك على الخادم.|True"
+  },
+  {
+    "name": "link returns: same programs, same windows, nothing opened twice",
+    "pass": true,
+    "detail": "4.7s, 6776 7036 -> 6776 7036"
+  },
+  {
+    "name": "signing in again brings the open programs back without a click",
+    "pass": true,
+    "detail": "windows 2, 6776 7036"
+  },
+  {
+    "name": "unsaved work survived both interruptions",
+    "pass": true,
+    "detail": "C:\\Users\\gr_ahmed\\Documents\\golden2.txt"
+  },
+  {
+    "name": "service restart closes nothing and the list comes back",
+    "pass": true,
+    "detail": "2"
+  },
+  {
+    "name": "admin closes one program, the other stays",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "name": "15 employees use the finished client at the same time",
+    "pass": true,
+    "detail": "ok=15, sessions=15 "
+  },
+  {
+    "name": "sara sees only her own program",
+    "pass": true,
+    "detail": "Button|فتح Onyx Pro (تجربة)|True"
+  },
+  {
+    "name": "no password is written on the server",
+    "pass": true,
+    "detail": ""
+  }
+]

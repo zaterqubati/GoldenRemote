@@ -1,0 +1,33 @@
+window|
+Pane||True
+Pane||True
+Pane||True
+Pane|Input Capture Window|True
+Pane|Output Painter Window|True
+Pane|Output Painter Child Window|True
+ScrollBar|Horizontal Scroll Bar|True
+Button|Back by small amount|True
+Button|Back by large amount|True
+Thumb|Thumb|True
+Button|Forward by large amount|True
+Button|Forward by small amount|True
+ScrollBar|Vertical Scroll Bar|True
+Button|Back by small amount|True
+Button|Back by large amount|True
+Thumb|Thumb|True
+Button|Forward by large amount|True
+Button|Forward by small amount|True
+window|Golden Remote
+Pane||True
+Button|فتح Onyx Pro (تجربة)|True
+Button|فتح التقارير|True
+Pane||True
+Text|أحمد سالم|True
+Button|خروج|True
+Text|متصل|True
+TitleBar|Golden Remote|True
+MenuBar|System Menu Bar|True
+MenuItem|System|True
+Button|Minimize|True
+Button|Maximize|True
+Button|Close|True

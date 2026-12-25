@@ -1,0 +1,10 @@
+- copying files
+- server certificate
+- Windows remote sessions
+- firewall and automatic start
+- client package
+
+Golden Remote is running.
+Admin panel (local network only): https://golden.test:8443/admin/
+First admin sign-in code: see C:\ProgramData\GoldenRemote\setup-code.txt
+Client package for employees: C:\Program Files\Golden Remote\client
