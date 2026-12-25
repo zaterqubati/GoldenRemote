@@ -1,0 +1,4 @@
+1820|RAIL_WINDOW|26,26,768,525|True|Document - WordPad (Remote)
+1820|RAIL_WINDOW|318,319,406,185|False|System Properties (Remote)
+1820|WindowsForms10.Window.8.app.0.1ca0192_r7_ad1|-3000,-3000,200,150|False|
+1820|WindowsForms10.Window.8.app.0.1ca0192_r7_ad1|274,84,476,559|False|Golden Remote

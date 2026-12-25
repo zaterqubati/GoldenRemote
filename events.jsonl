@@ -1,0 +1,10 @@
+{"time":"2026-12-25T00:42:17.9927504Z","kind":"admin","user":"","app":"","ip":"127.0.0.1"}
+{"time":"2026-12-25T00:42:21.2375771Z","kind":"login_failed","user":"gr_ahmed","app":"","ip":"127.0.0.1"}
+{"time":"2026-12-25T00:42:22.4520347Z","kind":"login","user":"gr_ahmed","app":"","ip":"127.0.0.1"}
+{"time":"2026-12-25T00:42:51.1682677Z","kind":"open","user":"gr_ahmed","app":"agtmepycasg","ip":""}
+{"time":"2026-12-25T00:43:02.2001403Z","kind":"open","user":"gr_ahmed","app":"aht9boyohqw","ip":""}
+{"time":"2026-12-25T00:43:19.1698434Z","kind":"login","user":"gr_ahmed","app":"","ip":"127.0.0.1"}
+{"time":"2026-12-25T00:43:35.0479955Z","kind":"admin","user":"","app":"","ip":"127.0.0.1"}
+{"time":"2026-12-25T00:43:35.0928003Z","kind":"closed_by_admin","user":"gr_ahmed","app":"aht9boyohqw","ip":"127.0.0.1"}
+{"time":"2026-12-25T00:43:35.1954069Z","kind":"close","user":"gr_ahmed","app":"aht9boyohqw","ip":""}
+{"time":"2026-12-25T00:43:48.1739804Z","kind":"login","user":"gr_sara","app":"","ip":"127.0.0.1"}

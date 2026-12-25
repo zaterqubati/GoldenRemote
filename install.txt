@@ -1,0 +1,12 @@
+WARNING: The RD Session Host role is not installed: only 2 sessions are possible. Run again with -InstallRole (needs a 
+restart, and RDS CALs after 120 days).
+- copying files
+- server certificate
+- Windows remote sessions
+- firewall and automatic start
+- client package
+
+Golden Remote is running.
+Admin panel (local network only): https://golden.test:8443/admin/
+First admin sign-in code: see C:\ProgramData\GoldenRemote\setup-code.txt
+Client package for employees: C:\Program Files\Golden Remote\client
