@@ -33,7 +33,7 @@ class Session : Form {
   public void Begin(string host, int port, string user, string password, string remoteProgram) {
     program = remoteProgram; Active = true; Show();
     ax.OnLoginComplete += (s, e) => { ready = true; dropped = false; tries = 1; Say("ready"); Flush(); };   // a reconnect never starts a program twice: only Flush does, once per click
-    ax.OnRemoteProgramResult += (s, e) => { if ((int)e.lError != 0) Problem("start"); };
+    ax.OnRemoteProgramResult += (s, e) => { if ((int)e.lError != 0) Problem("start"); else Say("ready"); };
     ax.OnAutoReconnecting2 += (s, e) => { ready = false; dropped = true; Say("reconnecting"); };
     ax.OnAutoReconnected += (s, e) => { ready = true; dropped = false; Say("ready"); Flush(); };
     ax.OnDisconnected += (s, e) => { ready = false; int ext = 0; try { ext = (int)ax.ExtendedDisconnectReason; } catch { }
@@ -72,7 +72,9 @@ class Main_ : Form {
   readonly Button enter = new Button { Text = "دخول", Dock = DockStyle.Top, Height = 44, BackColor = Ink, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
   static TextBox Box() { return new TextBox { Dock = DockStyle.Fill, RightToLeft = RightToLeft.No, Margin = new Padding(3, 0, 3, 12) }; }
 
-  Main_() { Text = "Golden Remote"; Font = new Font("Segoe UI", 11F); BackColor = Page; ForeColor = Ink; RightToLeft = RightToLeft.Yes; RightToLeftLayout = true; ClientSize = new Size(460, 520); MinimumSize = new Size(400, 460); StartPosition = FormStartPosition.CenterScreen; AutoScaleMode = AutoScaleMode.Dpi;
+  static Icon Mark() { using (var b = new Bitmap(32, 32)) { using (var g = Graphics.FromImage(b)) using (var q = new SolidBrush(Brass)) { g.FillRectangle(q, 1, 3, 30, 26); g.FillRectangle(Brushes.White, 5, 11, 22, 14); } return Icon.FromHandle(b.GetHicon()); } }
+
+  Main_() { Text = "Golden Remote"; Icon = Mark(); Font = new Font("Segoe UI", 11F); BackColor = Page; ForeColor = Ink; RightToLeft = RightToLeft.Yes; RightToLeftLayout = true; ClientSize = new Size(460, 520); MinimumSize = new Size(400, 460); StartPosition = FormStartPosition.CenterScreen; AutoScaleMode = AutoScaleMode.Dpi;
     pass.UseSystemPasswordChar = true; enter.Click += (s, e) => SignIn(); AcceptButton = enter;
     using (var k = Registry.CurrentUser.OpenSubKey(@"Software\GoldenRemote")) if (k != null) { server.Text = k.GetValue("Server") as string ?? ""; user.Text = k.GetValue("User") as string ?? ""; }
     var f = Path.Combine(Application.StartupPath, "server.txt"); if (server.Text == "" && File.Exists(f)) server.Text = File.ReadAllText(f).Trim();   // written by the installer
