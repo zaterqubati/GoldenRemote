@@ -96,6 +96,8 @@ with sync_playwright() as pwr:
         # permission removed / employee stopped
         u=state()["users"][1]; P=lambda p,d: call("POST","/admin/api/"+p,d,hd={**ck,"X-Golden":"1"})
         TS=login("gr_sara")[1]["token"]; P("user",{**u,"apps":[]}); ok("removing a permission works at once",L(TS,ONYX)[0]==403); P("user",{**u,"enabled":False}); ok("a stopped employee loses the open sign-in",call("GET","/api/apps",tok=TS)[0]==401 and login("gr_sara")[0]==401)
+        # start folder
+        P("app",{"name":"مجلد","path":"/usr/bin/touch","args":"started-here","maxPerUser":1,"enabled":True,"docs":True}); fid=state()["apps"][-1]["id"]; u=state()["users"][0]; P("user",{**u,"apps":u["apps"]+[fid]}); k=L(T,fid)[1]["ticket"]; sp.run([R+"/golden-launcher",k],timeout=15,**asu); ok("program can start in the employee's documents",os.path.exists(home+"/Documents/started-here"))
         # broken program path
         P("app",{"name":"معطل","path":"/nope/x","maxPerUser":1,"enabled":True}); bid=state()["apps"][-1]["id"]; u=state()["users"][0]; P("user",{**u,"apps":u["apps"]+[bid]}); k=L(T,bid)[1]["ticket"]; q=sp.run([R+"/golden-launcher",k],capture_output=True,text=True,timeout=15,**asu); ok("a program that cannot start is reported to employee and log","تعذر تشغيل" in q.stderr and state()["events"][-1]["kind"]=="start_failed")
         # fifteen at once

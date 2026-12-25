@@ -20,6 +20,7 @@ type App struct {
 	Icon       string `json:"icon"` // data:image/png;base64,... or empty
 	MaxPerUser int    `json:"maxPerUser"`
 	Enabled    bool   `json:"enabled"`
+	Docs       bool   `json:"docs"` // start in the employee's Documents instead of the program's own folder
 }
 
 type User struct {

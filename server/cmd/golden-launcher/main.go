@@ -11,12 +11,13 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"path/filepath"
 	"time"
 )
 
 var base = "http://127.0.0.1:8445"
 
-type start struct{ Path, Args, ID, App, Key string }
+type start struct{ Path, Args, Folder, ID, App, Key string }
 
 func call(path string, v any) (*http.Response, error) {
 	b, _ := json.Marshal(v)
@@ -64,6 +65,12 @@ func main() {
 	}
 	me := map[string]string{"user": u.Username, "id": s.ID, "app": s.App, "key": s.Key}
 	c := command(s.Path, s.Args)
+	if s.Folder == "documents" {
+		d := filepath.Join(u.HomeDir, "Documents")
+		if os.MkdirAll(d, 0o700) == nil {
+			c.Dir = d
+		}
+	}
 	if err := c.Start(); err != nil {
 		me["error"] = err.Error()
 		if x, e := call("/local/end", me); e == nil {

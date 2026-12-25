@@ -324,6 +324,9 @@ func (s *Server) localRun(w http.ResponseWriter, r *http.Request) {
 		a := s.d.app(t.app)
 		if a != nil {
 			first["path"], first["args"] = a.Path, a.Args
+			if a.Docs {
+				first["folder"] = "documents"
+			}
 		}
 		s.mu.Unlock()
 		if a == nil {
