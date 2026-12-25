@@ -69,7 +69,7 @@ class Main_ : Form {
     { "connecting", "جارٍ فتح جلستك على الخادم..." }, { "audio", "خدمة الصوت في Windows متوقفة على جهازك، لذلك قد يتأخر أول اتصال دقيقتين." }, { "ready", "متصل" }, { "reconnecting", "انقطع الاتصال. جارٍ إعادة الاتصال، وعملك محفوظ في جلستك على الخادم." }, { "ended", "" }, { "elsewhere", "فُتحت جلستك من جهاز آخر." }, { "password", "رفض الخادم كلمة المرور. اخرج ثم ادخل مرة أخرى." } };
   readonly Api api = new Api(); Session ses; string account, password, host, program; int port;
   readonly TextBox server = Box(), user = Box(), pass = Box(); readonly Label msg = new Label { ForeColor = Red, Dock = DockStyle.Fill, AutoSize = true, MaximumSize = new Size(330, 0) }, status = new Label { Dock = DockStyle.Bottom, Height = 44, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(16, 0, 16, 0), BackColor = Color.White };
-  readonly Button enter = new Button { Text = "دخول", Dock = DockStyle.Fill, Height = 42, BackColor = Ink, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+  readonly Button enter = new Button { Text = "دخول", Dock = DockStyle.Top, Height = 44, BackColor = Ink, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
   static TextBox Box() { return new TextBox { Dock = DockStyle.Fill, RightToLeft = RightToLeft.No, Margin = new Padding(3, 0, 3, 12) }; }
 
   Main_() { Text = "Golden Remote"; Font = new Font("Segoe UI", 11F); BackColor = Page; ForeColor = Ink; RightToLeft = RightToLeft.Yes; RightToLeftLayout = true; ClientSize = new Size(460, 520); MinimumSize = new Size(400, 460); StartPosition = FormStartPosition.CenterScreen; AutoScaleMode = AutoScaleMode.Dpi;
