@@ -1,0 +1,30 @@
+Golden Remote - خطوات التثبيت
+==============================
+
+جرّبه أولاً على خادم تجريبي، وليس على خادم يعمل عليه الموظفون.
+
+1) على الخادم (Windows Server 2019)
+- انسخ المجلد GoldenRemote-Setup إلى الخادم.
+- افتح PowerShell كمسؤول داخل المجلد، ثم اكتب:
+
+  powershell -ExecutionPolicy Bypass -File .\install-server.ps1 -HostName SERVERNAME -InstallRole
+
+  ضع مكان SERVERNAME الاسم أو العنوان الذي سيتصل به الموظفون.
+- أعد تشغيل الخادم إذا طلب ذلك.
+- تراخيص RDS CAL مطلوبة بعد 120 يوماً.
+
+2) لوحة الإدارة
+- افتح https://SERVERNAME:8443/admin/ من الخادم أو من الشبكة الداخلية.
+- رمز أول دخول موجود في الملف C:\ProgramData\GoldenRemote\setup-code.txt
+- أضف البرنامج بمسار ملف تشغيله، ثم أضف الموظفين واختر برامجهم.
+
+3) حساب كل موظف
+- يجب أن يكون له حساب Windows على الخادم، وعضواً في مجموعة Remote Desktop Users.
+
+4) جهاز كل موظف
+- انسخ المجلد C:\Program Files\Golden Remote\client من الخادم إلى جهازه.
+- شغّل install-client.cmd ووافق على طلب المسؤول.
+- افتح Golden Remote من سطح المكتب.
+
+الدخول من خارج الشركة
+- لا تفتح منفذ 3389 للإنترنت مباشرة. استخدم VPN بين جهاز الموظف والشركة.
