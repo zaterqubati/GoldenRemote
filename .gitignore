@@ -5,3 +5,7 @@ poc-linux/engine/viewer
 poc-linux/test/poke
 *.exe
 *.dll
+server/dist/
+server/shots/
+client/out/
+__pycache__/

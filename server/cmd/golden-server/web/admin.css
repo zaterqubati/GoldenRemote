@@ -1,0 +1,67 @@
+:root{--ink:#14263a;--soft:#51657a;--line:#c9d3dd;--page:#e9eef3;--sheet:#fff;--brass:#a8741a;--brass-ink:#7a5210;--brass-wash:#fbf1dc;--live:#17784d;--stop:#a92f27}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--page);color:var(--ink);font:16px/1.6 "Segoe UI",Tahoma,"Noto Sans Arabic","DejaVu Sans",sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--sheet);border-radius:6px;padding:8px 16px;min-height:44px}
+button:hover{border-color:var(--soft)}
+button.main{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.quiet{background:none;border-color:transparent;color:var(--soft)}
+button.stop{color:var(--stop)}
+button.main.stop{background:var(--stop);border-color:var(--stop);color:#fff}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.mark{width:26px;height:20px;border:3px solid var(--brass);border-top-width:7px;border-radius:3px;flex:none}
+.err{color:var(--stop);min-height:1.6em}
+label{display:grid;gap:4px;font-weight:600}
+label small,.note{font-weight:400;color:var(--soft);font-size:14px}
+input:not([type=checkbox]){width:100%;border:1px solid #8a9bac;border-radius:6px;padding:9px 12px;min-height:44px;background:#fff;font-weight:400}
+input[dir=ltr]{text-align:left}
+/* sign-in */
+#gate{min-height:100vh;display:grid;place-items:center;padding:20px}
+#login{width:min(400px,100%);display:grid;gap:16px;background:var(--sheet);border-top:7px solid var(--brass);padding:28px 24px}
+#login h1{font-size:24px;line-height:1.35}
+/* frame */
+header{display:flex;justify-content:space-between;align-items:center;background:var(--sheet);padding:8px 20px;border-bottom:1px solid var(--line)}
+#tabs{display:flex;overflow-x:auto;background:var(--sheet);padding:0 12px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+#tabs button{border:0;border-bottom:4px solid transparent;border-radius:0;background:none;white-space:nowrap;padding:8px 14px;color:var(--soft)}
+#tabs button[aria-current]{border-color:var(--brass);color:var(--ink);font-weight:700}
+#view{max-width:980px;margin:0 auto;padding:24px 20px 80px;outline:none}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin-bottom:18px}
+.top h1{font-size:26px;line-height:1.3}
+.top p{color:var(--soft);max-width:60ch}
+/* lists: one sheet, ruled rows */
+.sheet{background:var(--sheet);border:1px solid var(--line);list-style:none;padding:0}
+.sheet>li{padding:14px 16px;border-top:1px solid var(--line)}
+.sheet>li:first-child{border-top:0}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.row .grow{flex:1 1 180px;min-width:0}
+.name{font-weight:700;overflow-wrap:anywhere}
+.sub{color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+bdi.path{direction:ltr;unicode-bidi:isolate}
+.off .name,.off .icon{opacity:.5}
+.tag{font-size:14px;color:var(--stop)}
+.tag.live{color:var(--live);font-weight:700}
+.icon{width:40px;height:40px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:19px;flex:none;object-fit:contain}
+.empty{background:var(--sheet);border:1px dashed #8a9bac;padding:28px 20px;display:grid;gap:12px;justify-items:start}
+/* keys: which programs a person may open. A held key is brass. */
+.keys{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.key{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 14px;border-color:#8a9bac;border-style:dashed;color:var(--soft)}
+.key .icon{width:28px;height:28px;font-size:14px;border-radius:5px;filter:grayscale(1);opacity:.45}
+.key[aria-pressed=true]{border:1px solid var(--brass);border-bottom-width:3px;background:var(--brass-wash);color:var(--brass-ink);font-weight:700}
+.key[aria-pressed=true] .icon{filter:none;opacity:1}
+.log{display:grid;grid-template-columns:auto 1fr;gap:2px 16px}
+.log time{color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+.warn{color:var(--stop)}
+dialog{border:0;border-top:7px solid var(--brass);padding:24px;width:min(480px,calc(100vw - 24px));margin:auto;max-height:92vh;overflow:auto;color:var(--ink)}
+dialog::backdrop{background:#14263a99}
+dialog form,.form{display:grid;gap:16px}
+dialog h2{font-size:21px}
+.check{display:flex;align-items:center;gap:10px}
+.check input{width:22px;height:22px;accent-color:var(--brass)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.acts .stop{margin-inline-start:auto}
+.form{background:var(--sheet);border:1px solid var(--line);padding:20px;max-width:520px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 20px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .15s;max-width:calc(100vw - 32px)}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}

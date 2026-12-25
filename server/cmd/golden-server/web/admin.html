@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إدارة Golden Remote</title><link rel="stylesheet" href="admin.css"></head>
+<body>
+<main id="gate" hidden>
+  <form id="login" autocomplete="on">
+    <p class="brand"><span class="mark" aria-hidden="true"></span>Golden Remote</p>
+    <h1 id="gateTitle"></h1>
+    <label id="codeRow" hidden>رمز التهيئة<input id="code" dir="ltr" autocomplete="off" spellcheck="false"><small>موجود في ملف setup-code.txt داخل مجلد بيانات الخادم.</small></label>
+    <label>كلمة مرور المدير<input id="pw" type="password" dir="ltr" autocomplete="current-password" required></label>
+    <p class="err" role="alert"></p>
+    <button class="main">دخول</button>
+  </form>
+</main>
+<div id="app" hidden>
+  <header><p class="brand"><span class="mark" aria-hidden="true"></span><span id="company">Golden Remote</span></p><button id="out" class="quiet">خروج</button></header>
+  <nav id="tabs" aria-label="أقسام الإدارة"></nav>
+  <main id="view" tabindex="-1"></main>
+</div>
+<dialog id="dlg"></dialog><p id="toast" role="status"></p>
+<script src="admin.js"></script>
+</body></html>
