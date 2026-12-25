@@ -67,7 +67,7 @@ class Main_ : Form {
     { "session", "انتهت مدة الدخول. اخرج ثم ادخل مرة أخرى." }, { "not_allowed", "لم يعد هذا البرنامج مسموحاً لك." }, { "already_open", "البرنامج مفتوح عندك. ابحث عن نافذته في شريط المهام." }, { "start", "تعذر فتح البرنامج على الخادم. أبلغ مسؤول النظام." } };
   static readonly Dictionary<string, string> States = new Dictionary<string, string> {
     { "connecting", "جارٍ فتح جلستك على الخادم..." }, { "audio", "خدمة الصوت في Windows متوقفة على جهازك، لذلك قد يتأخر أول اتصال دقيقتين." }, { "ready", "متصل" }, { "reconnecting", "انقطع الاتصال. جارٍ إعادة الاتصال، وعملك محفوظ في جلستك على الخادم." }, { "ended", "" }, { "elsewhere", "فُتحت جلستك من جهاز آخر." }, { "password", "رفض الخادم كلمة المرور. اخرج ثم ادخل مرة أخرى." } };
-  readonly Api api = new Api(); Session ses; string account, password, host, program; int port;
+  readonly Api api = new Api(); Session ses; string account, password, host, program; int port; bool busy;
   readonly TextBox server = Box(), user = Box(), pass = Box(); readonly Label msg = new Label { ForeColor = Red, Dock = DockStyle.Fill, AutoSize = true, MaximumSize = new Size(330, 0) }, status = new Label { Dock = DockStyle.Bottom, Height = 44, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(16, 0, 16, 0), BackColor = Color.White };
   readonly Button enter = new Button { Text = "دخول", Dock = DockStyle.Top, Height = 44, BackColor = Ink, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
   static TextBox Box() { return new TextBox { Dock = DockStyle.Fill, RightToLeft = RightToLeft.No, Margin = new Padding(3, 0, 3, 12) }; }
@@ -81,7 +81,7 @@ class Main_ : Form {
     FormClosing += (s, e) => { if (ses != null && ses.Active && e.CloseReason == CloseReason.UserClosing && MessageBox.Show(this, "تختفي نوافذ برامجك من هذا الجهاز وتبقى مفتوحة على الخادم. ترجع كما هي عند دخولك مرة أخرى.", "الخروج من Golden Remote؟", MessageBoxButtons.OKCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading) != DialogResult.OK) e.Cancel = true; else Leave_(); };
     server.AccessibleName = "اسم الخادم"; user.AccessibleName = "الحساب"; pass.AccessibleName = "كلمة المرور"; status.AccessibleName = null; ShowLogin(); }
 
-  void ShowLogin() { Controls.Clear(); AcceptButton = enter; enter.Enabled = true;
+  void ShowLogin() { Controls.Clear(); AcceptButton = enter;
     var t = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(44, 28, 44, 20), ColumnCount = 1, AutoScroll = true };
     t.Controls.Add(new Label { Text = "Golden Remote", Font = new Font("Segoe UI", 20F, FontStyle.Bold), AutoSize = true, Margin = new Padding(3, 0, 3, 18) });
     foreach (var p in new[] { Tuple.Create("اسم الخادم", server), Tuple.Create("الحساب", user), Tuple.Create("كلمة المرور", pass) }) { t.Controls.Add(new Label { Text = p.Item1, AutoSize = true }); t.Controls.Add(p.Item2); }
@@ -90,13 +90,13 @@ class Main_ : Form {
   static string Why(string code) { string s; return Err.TryGetValue(code, out s) ? s : "لم يكتمل الطلب. حاول مرة أخرى."; }
 
   async void SignIn() { if (server.Text.Trim() == "" || user.Text.Trim() == "" || pass.Text == "") { msg.Text = "اكتب اسم الخادم والحساب وكلمة المرور."; return; }
-    msg.Text = ""; enter.Enabled = false; enter.Text = "جارٍ الدخول...";
+    if (busy) return; busy = true; msg.Text = ""; enter.Text = "جارٍ الدخول...";   // not disabled: Windows would draw its text dark on dark
     try { api.Token = ""; api.Server = server.Text.Trim().Contains(":") ? server.Text.Trim() : server.Text.Trim() + ":8443";
       var d = await api.Send("POST", "/api/login", new { user = user.Text.Trim(), password = pass.Text });
       api.Token = (string)d["token"]; account = (string)d["account"]; password = pass.Text; host = (string)d["rdpHost"]; port = Convert.ToInt32(d["rdpPort"]); program = (string)d["remoteProgram"]; pass.Clear();
       using (var k = Registry.CurrentUser.CreateSubKey(@"Software\GoldenRemote")) { k.SetValue("Server", server.Text.Trim()); k.SetValue("User", user.Text.Trim()); }   // never the password
       ShowApps(d); if (Convert.ToInt32(d["open"]) > 0) Connect();   // programs left open earlier come back by themselves
-    } catch (ApiError e) { msg.Text = Why(e.Code); } finally { enter.Enabled = true; enter.Text = "دخول"; } }
+    } catch (ApiError e) { msg.Text = Why(e.Code); } finally { busy = false; enter.Text = "دخول"; } }
 
   void ShowApps(Dictionary<string, object> d) { Controls.Clear(); AcceptButton = null;
     var head = new TableLayoutPanel { Dock = DockStyle.Top, Height = 64, ColumnCount = 2, BackColor = Color.White, Padding = new Padding(16, 10, 16, 8) }; head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));

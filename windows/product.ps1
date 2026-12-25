@@ -1,7 +1,8 @@
 # Golden Remote - tests the finished product: installer, admin API, and the real client window worked like an employee does. Disposable test machine only.
 param([int]$Employees=2,[string]$Setup="$PSScriptRoot\..\GoldenRemote-Setup")
 $ErrorActionPreference='Continue'; $ROOT='C:\GR'; $PROBE="$ROOT\bin\Probe.exe"; $OUT="$PWD\evidence"; New-Item -Force -ItemType Directory $OUT | Out-Null; $script:res=@(); $NAME='golden.test'; [Console]::OutputEncoding=[Text.Encoding]::UTF8
-function Ok($n,$c,$d=''){ $script:res+=[pscustomobject]@{name=$n;pass=[bool]$c;detail="$d"}; Write-Host ("{0} {1}  [{2}]" -f $(if($c){'PASS'}else{'FAIL'}),$n,$d) }
+function Ok($n,$c,$d=''){ $script:res+=[pscustomobject]@{name=$n;pass=[bool]$c;detail="$d"}; Write-Host ("{0} {1}  [{2}]" -f $(if($c){'PASS'}else{'FAIL'}),$n,$d); Tell "$(if($c){'PASS'}else{'FAIL'}) $n" }
+function Tell($m){ if($env:GR_PROGRESS){ & curl.exe -s -m 5 --data-binary $m $env:GR_PROGRESS } }   # live progress to the machine that runs the test VM
 function Wait($sec,[scriptblock]$cond){ $e=(Get-Date).AddSeconds($sec); while((Get-Date) -lt $e){ $r=& $cond; if($r){return $r}; Start-Sleep -m 300 } }
 $load=@(1..15 | ? { $_ -le $Employees-2 } | % { 'load{0:00}' -f $_ }); $all=@('ahmed','sara')+$load; $pw=@{}
 foreach($u in $all){ $pw[$u]='Gr1'+[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(8)).ToLower(); New-LocalUser "gr_$u" -Password (ConvertTo-SecureString $pw[$u] -AsPlainText -Force) | Out-Null; Add-LocalGroupMember 'Remote Desktop Users' "gr_$u" }
@@ -54,7 +55,7 @@ $m=Wait 20 { @((Adm 'state').running).Count -eq 2 }; Ok 'service restart closes 
 $x=(Adm 'state').running | ? app -eq $ids[1]; $null=Adm 'close' @{id=$x.id}; $m=Wait 20 { !@(Procs ahmed notepad).Count }; Ok 'admin closes one program, the other stays' ($m -and @(Procs ahmed wordpad).Count -eq 1)
 }
 # --- 6 more employees
-if($multi){ $c=@{ahmed=$a}; foreach($u in @('sara')+$load){ $t0=Get-Date; $c[$u]=SignIn $u; $null=Wait 30 { (UI $c[$u]) -match 'فتح ' }; $null=& $PROBE uia press $c[$u].Id 'Onyx Pro'; $w=Wait 90 { Rail $c[$u] 'WordPad' }; Write-Host ("  {0} window={1} {2:0}s" -f $u,[bool]$w,((Get-Date)-$t0).TotalSeconds) }
+if($multi){ $c=@{ahmed=$a}; foreach($u in @('sara')+$load){ $t0=Get-Date; $c[$u]=SignIn $u; $null=Wait 30 { (UI $c[$u]) -match 'فتح ' }; $null=& $PROBE uia press $c[$u].Id 'Onyx Pro'; $w=Wait 90 { Rail $c[$u] 'WordPad' }; $line="  {0} window={1} {2:0}s" -f $u,[bool]$w,((Get-Date)-$t0).TotalSeconds; Write-Host $line; Tell $line }
   $good=0; $ss=@(); $wrong=@(); foreach($u in $c.Keys){ $q=@(Procs $u wordpad); $ss+=$q.SessionId; if(@(Rail $c[$u] 'WordPad').Count -eq 1 -and $q.Count -eq 1){ $good++ }else{ $wrong+=$u } }; & $PROBE shot "$OUT\9-team.png"; query session | Set-Content "$OUT\sessions-all.txt"
   Ok "$($c.Count) employees use the finished client at the same time" ($good -eq $c.Count -and @($ss | sort -Unique).Count -eq $c.Count) "ok=$good, sessions=$(@($ss | sort -Unique).Count) $wrong"; $s=$c.sara }
 else { $sid=(Procs ahmed wordpad).SessionId; $a.Kill(); Start-Sleep 2; if($sid){ logoff $sid }; Start-Sleep 4; $s=SignIn sara; $null=Wait 30 { (UI $s) -match 'فتح ' } }
