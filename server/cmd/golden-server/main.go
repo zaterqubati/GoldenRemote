@@ -2,11 +2,10 @@
 package main
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/hmac"
 	"crypto/pbkdf2"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/tls"
@@ -732,12 +731,12 @@ func (s *Server) routes() http.Handler {
 func certificate(dir, host string) (tls.Certificate, error) {
 	cp, kp := filepath.Join(dir, "server.crt"), filepath.Join(dir, "server.key")
 	if _, err := os.Stat(cp); errors.Is(err, os.ErrNotExist) {
-		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		k, err := rsa.GenerateKey(rand.Reader, 3072) // RSA: Windows remote sessions share this certificate
 		if err != nil {
 			return tls.Certificate{}, err
 		}
 		n, _ := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 120))
-		t := &x509.Certificate{SerialNumber: n, Subject: pkix.Name{CommonName: host}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().AddDate(5, 0, 0), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true}
+		t := &x509.Certificate{SerialNumber: n, Subject: pkix.Name{CommonName: host}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().AddDate(5, 0, 0), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true}
 		if a := net.ParseIP(host); a != nil {
 			t.IPAddresses = []net.IP{a}
 		} else {
@@ -747,8 +746,7 @@ func certificate(dir, host string) (tls.Certificate, error) {
 		if err != nil {
 			return tls.Certificate{}, err
 		}
-		kb, _ := x509.MarshalECPrivateKey(k)
-		if err := os.WriteFile(kp, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb}), 0o600); err != nil {
+		if err := os.WriteFile(kp, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(k)}), 0o600); err != nil {
 			return tls.Certificate{}, err
 		}
 		if err := os.WriteFile(cp, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: b}), 0o644); err != nil {
@@ -764,7 +762,19 @@ func main() {
 	local := flag.String("local", "127.0.0.1:8445", "address for golden-launcher, this computer only")
 	host := flag.String("host", "localhost", "server name that employees connect to (used for a new certificate)")
 	nets := flag.String("admin-from", "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16", "networks that may open the admin panel")
+	logTo := flag.String("log", "", "write messages to this file")
+	initOnly := flag.Bool("init", false, "create the data folder and certificate, then stop (used by the installer)")
 	flag.Parse()
+	if *logTo != "" {
+		if i, e := os.Stat(*logTo); e == nil && i.Size() > 5<<20 {
+			os.Rename(*logTo, *logTo+".old")
+		}
+		f, e := os.OpenFile(*logTo, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		if e != nil {
+			log.Fatal(e)
+		}
+		log.SetOutput(f)
+	}
 	st, err := openStore(*dir)
 	if err != nil {
 		log.Fatal(err)
@@ -783,7 +793,9 @@ func main() {
 	if st.d.Settings.RdpHost == "" {
 		st.d.Settings.RdpHost = *host
 	}
-	if st.d.AdminHash == "" {
+	if st.d.AdminHash == "" && *initOnly {
+		s.setup = "-" // the running server writes the real code
+	} else if st.d.AdminHash == "" {
 		b := make([]byte, 5)
 		rand.Read(b)
 		s.setup = strings.ToUpper(hex.EncodeToString(b))
@@ -793,6 +805,9 @@ func main() {
 	c, err := certificate(*dir, *host)
 	if err != nil {
 		log.Fatal("certificate: ", err)
+	}
+	if *initOnly {
+		return
 	}
 	go func() { // forget old sign-ins
 		for range time.Tick(time.Minute) {

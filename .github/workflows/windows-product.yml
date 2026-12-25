@@ -1,0 +1,22 @@
+name: windows-product
+on:
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  prove:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - shell: pwsh
+        run: ./windows/prove.ps1 -BuildOnly; ./setup/package.ps1
+      - name: Prove
+        shell: pwsh
+        run: ./windows/product.ps1
+      - name: Save evidence to its own branch
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p evidence && cd evidence && git init -q -b evidence-product && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "run ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" evidence-product

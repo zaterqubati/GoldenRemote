@@ -48,7 +48,9 @@ class Session : Form {
     a.AuthenticationLevel = 1;   // refuse a server that cannot prove its name
     a.EnableAutoReconnect = true; a.MaxReconnectAttempts = 20; a.keepAliveInterval = 10000; a.RedirectClipboard = true; a.RedirectPrinters = true; a.RedirectDrives = false; a.RedirectSmartCards = false; a.RedirectPorts = false; a.RedirectDevices = false;
     var n = (IMsRdpClientNonScriptable5)ax.GetOcx(); n.PromptForCredentials = false; n.AllowPromptingForCredentials = false; n.PromptForCredsOnClient = false; n.UseMultimon = false;
-    ax.RemoteProgram2.RemoteProgramMode = true; Say("connecting"); Go(); }
+    ax.RemoteProgram2.RemoteProgramMode = true; Say(AudioStopped() ? "audio" : "connecting"); Go(); }
+  // the Windows remote control waits 2 minutes for an audio service that should run but does not
+  static bool AudioStopped() { try { using (var s = new System.ServiceProcess.ServiceController("Audiosrv")) return s.StartType == System.ServiceProcess.ServiceStartMode.Automatic && s.Status != System.ServiceProcess.ServiceControllerStatus.Running; } catch { return false; } }
   void End(string why) { Active = false; want.Clear(); Say(why); }
   void Go() { int me = ++attempt, sec = ++tries == 1 ? 25 : 60; try { ax.Connect(); } catch { End("ended"); return; }
     var t = new Timer { Interval = sec * 1000 }; t.Tick += (q, w) => { t.Stop(); t.Dispose(); if (me == attempt && !ready && ax.Connected == 2) { giveUp = true; ax.Disconnect(); } }; t.Start(); }
@@ -64,7 +66,7 @@ class Main_ : Form {
     { "login", "اسم الحساب أو كلمة المرور غير صحيحة." }, { "locked", "محاولات خاطئة كثيرة. انتظر 5 دقائق ثم حاول." }, { "network", "لا يمكن الوصول إلى الخادم. تأكد من الإنترنت واسم الخادم." }, { "trust", "هوية الخادم غير موثوقة. لا تكمل، وأبلغ مسؤول النظام." },
     { "session", "انتهت مدة الدخول. اخرج ثم ادخل مرة أخرى." }, { "not_allowed", "لم يعد هذا البرنامج مسموحاً لك." }, { "already_open", "البرنامج مفتوح عندك. ابحث عن نافذته في شريط المهام." }, { "start", "تعذر فتح البرنامج على الخادم. أبلغ مسؤول النظام." } };
   static readonly Dictionary<string, string> States = new Dictionary<string, string> {
-    { "connecting", "جارٍ فتح جلستك على الخادم..." }, { "ready", "متصل" }, { "reconnecting", "انقطع الاتصال. جارٍ إعادة الاتصال، وعملك محفوظ في جلستك على الخادم." }, { "ended", "" }, { "elsewhere", "فُتحت جلستك من جهاز آخر." }, { "password", "رفض الخادم كلمة المرور. اخرج ثم ادخل مرة أخرى." } };
+    { "connecting", "جارٍ فتح جلستك على الخادم..." }, { "audio", "خدمة الصوت في Windows متوقفة على جهازك، لذلك قد يتأخر أول اتصال دقيقتين." }, { "ready", "متصل" }, { "reconnecting", "انقطع الاتصال. جارٍ إعادة الاتصال، وعملك محفوظ في جلستك على الخادم." }, { "ended", "" }, { "elsewhere", "فُتحت جلستك من جهاز آخر." }, { "password", "رفض الخادم كلمة المرور. اخرج ثم ادخل مرة أخرى." } };
   readonly Api api = new Api(); Session ses; string account, password, host, program; int port;
   readonly TextBox server = Box(), user = Box(), pass = Box(); readonly Label msg = new Label { ForeColor = Red, Dock = DockStyle.Fill, AutoSize = true, MaximumSize = new Size(330, 0) }, status = new Label { Dock = DockStyle.Bottom, Height = 44, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(16, 0, 16, 0), BackColor = Color.White };
   readonly Button enter = new Button { Text = "دخول", Dock = DockStyle.Fill, Height = 42, BackColor = Ink, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
@@ -73,8 +75,9 @@ class Main_ : Form {
   Main_() { Text = "Golden Remote"; Font = new Font("Segoe UI", 11F); BackColor = Page; ForeColor = Ink; RightToLeft = RightToLeft.Yes; RightToLeftLayout = true; ClientSize = new Size(460, 520); MinimumSize = new Size(400, 460); StartPosition = FormStartPosition.CenterScreen; AutoScaleMode = AutoScaleMode.Dpi;
     pass.UseSystemPasswordChar = true; enter.Click += (s, e) => SignIn(); AcceptButton = enter;
     using (var k = Registry.CurrentUser.OpenSubKey(@"Software\GoldenRemote")) if (k != null) { server.Text = k.GetValue("Server") as string ?? ""; user.Text = k.GetValue("User") as string ?? ""; }
+    var f = Path.Combine(Application.StartupPath, "server.txt"); if (server.Text == "" && File.Exists(f)) server.Text = File.ReadAllText(f).Trim();   // written by the installer
     FormClosing += (s, e) => { if (ses != null && ses.Active && e.CloseReason == CloseReason.UserClosing && MessageBox.Show(this, "تختفي نوافذ برامجك من هذا الجهاز وتبقى مفتوحة على الخادم. ترجع كما هي عند دخولك مرة أخرى.", "الخروج من Golden Remote؟", MessageBoxButtons.OKCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading) != DialogResult.OK) e.Cancel = true; else Leave_(); };
-    ShowLogin(); }
+    server.AccessibleName = "اسم الخادم"; user.AccessibleName = "الحساب"; pass.AccessibleName = "كلمة المرور"; status.AccessibleName = null; ShowLogin(); }
 
   void ShowLogin() { Controls.Clear(); AcceptButton = enter; enter.Enabled = true;
     var t = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(44, 28, 44, 20), ColumnCount = 1, AutoScroll = true };

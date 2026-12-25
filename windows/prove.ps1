@@ -10,7 +10,7 @@ $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -
 $aximp=Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows" -Recurse -Filter AxImp.exe | ? FullName -match 'x64' | select -Last 1 -Expand FullName
 Push-Location "$ROOT\bin"; & $aximp "$env:windir\System32\mstscax.dll" | Write-Host
 $fw="$env:windir\Microsoft.NET\Framework64\v4.0.30319"; $src="$PSScriptRoot"; $o='/nologo','/platform:x64','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.Drawing.dll'
-& $vs @o /target:winexe /out:GRClient.exe /r:MSTSCLib.dll /r:AxMSTSCLib.dll "$src\Client.cs"; & $vs @o /out:Probe.exe "$src\Probe.cs"; & $vs @o /target:winexe "/out:$ROOT\apps\demo\GRDemo.exe" "$src\DemoApp.cs"; Copy-Item "$ROOT\apps\demo\GRDemo.exe" "$ROOT\apps\reports\GRReports.exe"; Pop-Location }
+& $vs @o /target:winexe /out:GRClient.exe /r:MSTSCLib.dll /r:AxMSTSCLib.dll "$src\Client.cs"; & $vs @o /out:Probe.exe "/r:$fw\WPF\UIAutomationClient.dll" "/r:$fw\WPF\UIAutomationTypes.dll" "$src\Probe.cs"; & $vs @o /target:winexe "/out:$ROOT\apps\demo\GRDemo.exe" "$src\DemoApp.cs"; Copy-Item "$ROOT\apps\demo\GRDemo.exe" "$ROOT\apps\reports\GRReports.exe"; Pop-Location }
 $P="$ROOT\bin\Probe.exe"; if(!(Test-Path "$ROOT\bin\GRClient.exe")){ throw 'client did not build' }
 if($BuildOnly){ exit 0 }
 # --- server: test users, published applications, one session per user
